@@ -22,21 +22,33 @@ from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_RESULTS_DIR = Path(os.environ.get("RETAIL_RESULTS_DIR", ROOT / "results"))
-CORS_ORIGINS = os.environ.get("RETAIL_CORS_ORIGINS", "*").split(",")
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "RETAIL_CORS_ORIGINS",
+        "http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+PIPELINE_ENABLED = os.environ.get("RETAIL_ENABLE_PIPELINE", "0") == "1"
 
 JOBS = {
-    "sales_by_product": float,
-    "sales_by_country": float,
+    "sales_by_product": int,
+    "sales_by_country": int,
     "top_selling_products": int,
-    "monthly_sales": float,
+    "monthly_sales": int,
 }
+
+MONEY_JOBS = {"sales_by_product", "sales_by_country", "monthly_sales"}
 
 
 class ResultStore:
     """Reads MapReduce output files and caches them until they change on disk."""
 
     def __init__(self, results_dir: Path):
+        self.results_dir = Path(results_dir)
         self.output_dir = Path(results_dir) / "output"
+        self.manifest_path = Path(results_dir) / "run_manifest.json"
         self._cache = {}
 
     def path(self, job):
@@ -60,8 +72,12 @@ class ResultStore:
         with open(path, encoding="utf-8") as f:
             for line in f:
                 key, sep, value = line.rstrip("\n").rpartition("\t")
-                if sep:
+                if not sep:
+                    raise HTTPException(status_code=500, detail=f"Malformed result row in {path}")
+                try:
                     data[key] = cast(value)
+                except ValueError as exc:
+                    raise HTTPException(status_code=500, detail=f"Invalid result value in {path}") from exc
         self._cache[job] = (mtime, data)
         return data
 
@@ -70,6 +86,27 @@ class ResultStore:
         if not times:
             return None
         return datetime.fromtimestamp(max(times), tz=timezone.utc).isoformat()
+
+    def manifest(self):
+        if not self.manifest_path.exists():
+            return None
+        try:
+            import json
+            return json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        except Exception:
+            return {"verification_status": "invalid_manifest"}
+
+    def status(self, runner_status):
+        available = [j for j in JOBS if self.path(j).exists()]
+        if runner_status == "running":
+            state = "running"
+        elif len(available) != len(JOBS):
+            state = "missing"
+        else:
+            manifest = self.manifest()
+            state = "verified" if manifest and manifest.get("verification_status") == "passed" else "stale"
+        return {"state": state, "jobs_available": available,
+                "results_updated_at": self.last_updated(), "manifest": self.manifest()}
 
 
 class PipelineRunner:
@@ -91,13 +128,14 @@ class PipelineRunner:
 
     def _run(self, mode):
         try:
-            proc = subprocess.Popen(self.command_for_mode(mode), cwd=ROOT, text=True,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            for line in proc.stdout:
-                self.state["log_tail"] = (self.state["log_tail"] + [line.rstrip()])[-50:]
-            proc.wait()
-            self.state["return_code"] = proc.returncode
-            self.state["status"] = "succeeded" if proc.returncode == 0 else "failed"
+            with subprocess.Popen(self.command_for_mode(mode), cwd=ROOT, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+                assert proc.stdout is not None
+                for line in proc.stdout:
+                    self.state["log_tail"] = (self.state["log_tail"] + [line.rstrip()])[-50:]
+                proc.wait()
+                self.state["return_code"] = proc.returncode
+                self.state["status"] = "succeeded" if proc.returncode == 0 else "failed"
         except Exception as exc:  # e.g. script missing or not executable
             self.state["log_tail"].append(f"error: {exc}")
             self.state["status"] = "failed"
@@ -112,7 +150,17 @@ def _now():
 
 def _pretty(name):
     """'WHITE HANGING HEART' -> 'White Hanging Heart' (descriptions are upper-case)."""
+    if "|" in name:
+        name = name.split("|", 1)[1]
     return " ".join(w.capitalize() for w in name.lower().split())
+
+
+def _stock_code(name):
+    return name.split("|", 1)[0] if "|" in name else None
+
+
+def _money(value_minor):
+    return round(value_minor / 100, 2)
 
 
 def _ranked(data, top, search=None):
@@ -126,7 +174,8 @@ def _default_command(mode):
     return [str(ROOT / "run_pipeline.sh"), mode]
 
 
-def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_default_command):
+def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_default_command,
+               pipeline_enabled: bool = PIPELINE_ENABLED, cors_origins=None):
     store = ResultStore(results_dir)
     runner = PipelineRunner(pipeline_command)
 
@@ -135,7 +184,7 @@ def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_defaul
         description="Hadoop MapReduce results for the UCI Online Retail dataset.",
         version="1.0.0",
     )
-    app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
+    app.add_middleware(CORSMiddleware, allow_origins=cors_origins or CORS_ORIGINS,
                        allow_methods=["*"], allow_headers=["*"])
 
     graphs_dir = Path(results_dir) / "graphs"
@@ -144,9 +193,7 @@ def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_defaul
 
     @app.get("/api/health", tags=["meta"])
     def health():
-        available = [j for j in JOBS if store.path(j).exists()]
-        return {"status": "ok", "jobs_available": available,
-                "results_updated_at": store.last_updated()}
+        return {"status": "ok", "results": store.status(runner.state["status"])}
 
     @app.get("/api/summary", tags=["results"])
     def summary():
@@ -155,24 +202,26 @@ def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_defaul
         country_rev = store.load("sales_by_country")
         monthly = store.load("monthly_sales")
 
-        total_revenue = sum(product_rev.values())
+        total_revenue_minor = sum(product_rev.values())
         top_product = _ranked(product_rev, 1)[0]
         top_seller = _ranked(product_qty, 1)[0]
         top_country = _ranked(country_rev, 1)[0]
         best_month = _ranked(monthly, 1)[0]
         return {
-            "total_revenue": round(total_revenue, 2),
+            "total_revenue": _money(total_revenue_minor),
             "total_units_sold": sum(product_qty.values()),
             "product_count": len(product_rev),
             "country_count": len(country_rev),
             "month_count": len(monthly),
             "top_product_by_revenue": {"product": _pretty(top_product[0]),
-                                       "revenue": top_product[1]},
+                                       "stock_code": _stock_code(top_product[0]),
+                                       "revenue": _money(top_product[1])},
             "top_product_by_quantity": {"product": _pretty(top_seller[0]),
+                                        "stock_code": _stock_code(top_seller[0]),
                                         "units_sold": top_seller[1]},
-            "top_country": {"country": top_country[0], "revenue": top_country[1],
-                            "share_pct": round(100 * top_country[1] / total_revenue, 2)},
-            "best_month": {"month": best_month[0], "revenue": best_month[1]},
+            "top_country": {"country": top_country[0], "revenue": _money(top_country[1]),
+                            "share_pct": round(100 * top_country[1] / total_revenue_minor, 2)},
+            "best_month": {"month": best_month[0], "revenue": _money(best_month[1])},
             "results_updated_at": store.last_updated(),
         }
 
@@ -182,7 +231,9 @@ def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_defaul
         """Job 1 - Sales by Product: products ranked by total revenue."""
         data = store.load("sales_by_product")
         total = sum(data.values())
-        return [{"rank": i, "product": _pretty(k), "product_raw": k, "revenue": v,
+        return [{"rank": i, "product": _pretty(k), "product_raw": k,
+                 "stock_code": _stock_code(k),
+                 "revenue": _money(v),
                  "share_pct": round(100 * v / total, 2)}
                 for i, (k, v) in enumerate(_ranked(data, top, search), 1)]
 
@@ -193,6 +244,7 @@ def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_defaul
         data = store.load("top_selling_products")
         total = sum(data.values())
         return [{"rank": i, "product": _pretty(k), "product_raw": k, "units_sold": v,
+                 "stock_code": _stock_code(k),
                  "share_pct": round(100 * v / total, 2)}
                 for i, (k, v) in enumerate(_ranked(data, top, search), 1)]
 
@@ -201,7 +253,7 @@ def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_defaul
         """Job 2 - Sales by Country: countries ranked by total revenue."""
         data = store.load("sales_by_country")
         total = sum(data.values())
-        return [{"rank": i, "country": k, "revenue": v,
+        return [{"rank": i, "country": k, "revenue": _money(v),
                  "share_pct": round(100 * v / total, 2)}
                 for i, (k, v) in enumerate(_ranked(data, top), 1)]
 
@@ -212,7 +264,7 @@ def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_defaul
         rows, prev = [], None
         for month, revenue in data:
             change = None if prev is None else round(100 * (revenue - prev) / prev, 2)
-            rows.append({"month": month, "revenue": revenue, "change_pct": change})
+            rows.append({"month": month, "revenue": _money(revenue), "change_pct": change})
             prev = revenue
         return rows
 
@@ -225,11 +277,13 @@ def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_defaul
     @app.post("/api/pipeline/run", status_code=202, tags=["pipeline"])
     def run_pipeline(mode: Literal["local", "hadoop"] = "local"):
         """Start clean -> MapReduce -> verify -> graphs in the background."""
+        if not pipeline_enabled:
+            raise HTTPException(status_code=403, detail="Pipeline execution is disabled.")
         return runner.start(mode)
 
     @app.get("/api/pipeline/status", tags=["pipeline"])
     def pipeline_status():
-        return runner.state
+        return {**runner.state, "results": store.status(runner.state["status"])}
 
     return app
 

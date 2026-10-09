@@ -34,37 +34,37 @@ def run_job(job, data=SAMPLE):
 class MapReduceJobsTest(unittest.TestCase):
     def test_sales_by_product(self):
         self.assertEqual(run_job("sales_by_product"), {
-            "ALARM CLOCK BAKELIKE PINK": "90.00",
-            "HAND WARMER UNION JACK": "11.10",
-            "WHITE HANGING HEART T-LIGHT HOLDER": "44.80",  # 15.30 + 29.50
+            "22728|ALARM CLOCK BAKELIKE PINK": "9000",
+            "22633|HAND WARMER UNION JACK": "1110",
+            "85123A|WHITE HANGING HEART T-LIGHT HOLDER": "4480",  # 1530 + 2950
         })
 
     def test_sales_by_country(self):
         self.assertEqual(run_job("sales_by_country"), {
-            "France": "119.50",          # 90.00 + 29.50
-            "United Kingdom": "26.40",   # 15.30 + 11.10
+            "France": "11950",          # 9000 + 2950
+            "United Kingdom": "2640",   # 1530 + 1110
         })
 
     def test_top_selling_products(self):
         self.assertEqual(run_job("top_selling_products"), {
-            "ALARM CLOCK BAKELIKE PINK": "24",
-            "HAND WARMER UNION JACK": "6",
-            "WHITE HANGING HEART T-LIGHT HOLDER": "16",
+            "22728|ALARM CLOCK BAKELIKE PINK": "24",
+            "22633|HAND WARMER UNION JACK": "6",
+            "85123A|WHITE HANGING HEART T-LIGHT HOLDER": "16",
         })
 
     def test_monthly_sales(self):
         self.assertEqual(run_job("monthly_sales"), {
-            "2010-12": "116.40",
-            "2011-01": "29.50",
+            "2010-12": "11640",
+            "2011-01": "2950",
         })
 
     def test_reducer_works_as_combiner(self):
         # Pre-aggregated combiner output must reduce to the same totals
-        partial = "France\t50.00\nFrance\t69.50\nUnited Kingdom\t26.40\n"
+        partial = "France\t5000\nFrance\t6950\nUnited Kingdom\t2640\n"
         reducer = os.path.join(ROOT, "mapreduce", "sales_by_country", "reducer.py")
         out = subprocess.run([sys.executable, reducer], input=partial,
                              capture_output=True, text=True, check=True).stdout
-        self.assertEqual(out, "France\t119.50\nUnited Kingdom\t26.40\n")
+        self.assertEqual(out, "France\t11950\nUnited Kingdom\t2640\n")
 
     def test_empty_input(self):
         for job in ("sales_by_product", "sales_by_country",

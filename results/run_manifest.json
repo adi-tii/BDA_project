@@ -1,0 +1,11 @@
+{
+  "input_file": "/home/aditi/BDA_project/data/cleaned/online_retail_clean.tsv",
+  "input_sha256": "68f0a3d87ee90e75d195de3f78f1419b83ff74cf88cb0af03a6c0ec69f813174",
+  "cleaning_policy_version": "2026-10-09",
+  "execution_mode": "local",
+  "started_at": "2026-10-09T11:08:19Z",
+  "finished_at": "2026-10-09T11:08:19Z",
+  "duration_seconds": 10,
+  "verification_status": "passed",
+  "notes": "Published results were regenerated from the cleaned full dataset with run_local.sh, verify_results.py and visualize.py."
+}

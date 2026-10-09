@@ -14,13 +14,16 @@ def emit(key, total):
 
 def main():
     current_key, total = None, 0
+    malformed = 0
     for line in sys.stdin:
         key, sep, value = line.rstrip("\n").rpartition("\t")
         if not sep:
+            malformed += 1
             continue
         try:
             value = int(value)
         except ValueError:
+            malformed += 1
             continue
         if key == current_key:
             total += value
@@ -30,6 +33,8 @@ def main():
             current_key, total = key, value
     if current_key is not None:
         emit(current_key, total)
+    if malformed:
+        print(f"reporter:counter:Reducer,MalformedRows,{malformed}", file=sys.stderr)
 
 
 if __name__ == "__main__":

@@ -1,334 +1,199 @@
-# E-Commerce Sales Data Analysis Using Hadoop MapReduce
+# Retail Sales Analytics Engine
 
-Analysis of the [UCI Online Retail dataset](https://archive.ics.uci.edu/dataset/352/online+retail)
-(541,909 transactions from a UK-based online retailer, Dec 2010 – Dec 2011) using
-**Hadoop MapReduce** with **Python** mappers/reducers via **Hadoop Streaming**, and
-**Matplotlib** for the graphs.
+Batch retail analytics for the UCI Online Retail dataset using Python data
+cleaning, Hadoop Streaming compatible MapReduce jobs, independent verification,
+charts, summary tables and a FastAPI results API.
 
-## Workflow
+The product answers four questions:
 
-```
-Online Retail Dataset (.xlsx)
-        │
-        ▼
-  Data Cleaning  (scripts/clean_data.py → tab-separated file)
-        │
-        ▼
-      HDFS  (hdfs dfs -put)
-        │
-        ▼
- Hadoop MapReduce (Hadoop Streaming, 4 jobs)
-   Mapper ──► Combiner ──► Shuffle & Sort ──► Reducer
-        │
-        ▼
- Results (part-00000 per job)  ──►  Verification (pandas cross-check)
-        │
-        ▼
- Graphs + ranked summary tables (scripts/visualize.py)
-```
+- Which products generate the most revenue?
+- Which countries contribute the most revenue?
+- Which products sell the most units?
+- How does monthly revenue change over time?
 
-## MapReduce jobs
+The dataset contains quantities and unit prices, not product costs, so this
+project reports revenue and volume. It does not claim profitability.
 
-| # | Job | Mapper emits | Reducer outputs |
-|---|-----|--------------|-----------------|
-| 1 | **Sales by Product** – which products generate the highest revenue | `Description → Quantity × UnitPrice` | total revenue per product |
-| 2 | **Sales by Country** – which countries generate the most revenue | `Country → Quantity × UnitPrice` | total revenue per country |
-| 3 | **Top-Selling Products** – products with the highest quantity sold | `Description → Quantity` | total units per product |
-| 4 | **Monthly Sales Analysis** – how revenue changes month by month | `YYYY-MM → Quantity × UnitPrice` | total revenue per month |
-
-Each reducer is a sum over a key-sorted stream, which is associative and
-commutative, so the same script is also used as the **combiner** to cut down the
-data sent across the network during the shuffle.
-
-Example for job 2 (Sales by Country):
+## Pipeline
 
 ```
-Input line   : 536370  22728  ALARM CLOCK BAKELIKE PINK  24  2010-12-01 08:45  3.75  12583  France
-Mapper       : France          90.00
-Shuffle/Sort : France          [90.00, 29.50, ...]      (all values for a key arrive together)
-Reducer      : France          182697.39
+Online Retail.xlsx
+  -> scripts/clean_data.py
+  -> cleaned TSV
+  -> MapReduce jobs
+  -> scripts/verify_results.py
+  -> scripts/visualize.py
+  -> results/output, results/summary, results/graphs
 ```
 
-## Data cleaning
+The four MapReduce jobs live in `mapreduce/`:
 
-`scripts/clean_data.py` converts the Excel file into a tab-separated file
-(tabs are safe because some product descriptions contain commas):
+| Job | Key | Value |
+| --- | --- | --- |
+| `sales_by_product` | `StockCode|Description` | revenue in integer minor units |
+| `sales_by_country` | country | revenue in integer minor units |
+| `top_selling_products` | `StockCode|Description` | units sold |
+| `monthly_sales` | `YYYY-MM` | revenue in integer minor units |
 
-| Step | Rows left |
-|------|----------:|
-| Raw dataset | 541,909 |
-| Drop missing descriptions | 540,455 |
-| Drop cancelled invoices (`InvoiceNo` starts with `C`) **and the order lines they reverse** | 527,979 |
-| Drop `Quantity <= 0` or `UnitPrice <= 0` | 526,919 |
-| Drop non-product stock codes (postage, bank charges, fees, manual adjustments) | 524,688 |
-| Drop exact duplicates | **519,516** |
+Revenue is stored and aggregated as integer minor units. Pounds are formatted
+only in reports, charts and API responses.
 
-Removing the reversed order lines matters: the dataset has a few huge orders that
-were cancelled minutes later (e.g. 80,995 × "PAPER CRAFT, LITTLE BIRDIE"). If you
-drop only the cancellation rows, those orders still show up as the top-selling
-products even though they never sold.
+## Cleaning Policy
 
-## Results
+`scripts/clean_data.py` classifies rows before final filtering and writes
+`results/data_quality_report.json`.
 
-Total revenue after cleaning: **£9,815,291.49** across 3,998 products and 38 countries.
+Cancellation handling is conservative because the source data does not provide a
+direct cancellation-to-sale link. A sale is removed only when exactly one prior
+sale matches customer, stock code, quantity, unit price and chronology.
+Ambiguous and unmatched cancellations are reported instead of guessed.
 
-### 1. Sales by Product
-![Top products by revenue](results/graphs/1_sales_by_product.png)
+Products are grouped by `StockCode`; `Description` is retained as a display
+label. Records with missing customer IDs are rejected so cancellation matching
+and customer-linked sales are explicit.
 
-| Rank | Product | Revenue |
-|-----:|---------|--------:|
-| 1 | Regency Cakestand 3 Tier | £169,505.64 |
-| 2 | White Hanging Heart T-Light Holder | £100,052.42 |
-| 3 | Party Bunting | £98,610.18 |
-| 4 | Jumbo Bag Red Retrospot | £92,595.77 |
-| 5 | Rabbit Night Light | £66,807.63 |
+Current full-clean counts:
 
-### 2. Sales by Country
-![Top countries by revenue](results/graphs/2_sales_by_country.png)
+| Metric | Count |
+| --- | ---: |
+| Input rows | 541,909 |
+| Duplicate records | 5,268 |
+| Matched cancellations | 2,205 |
+| Ambiguous cancellations | 565 |
+| Unmatched cancellations | 6,102 |
+| Missing customer IDs rejected | 133,204 |
+| Missing descriptions rejected | 1,454 |
+| Output rows | 388,977 |
 
-The United Kingdom accounts for **84.7%** of revenue. The next biggest markets are the
-Netherlands (2.9%), EIRE (2.7%), Germany (2.1%) and France (1.9%).
+## Current Results
 
-### 3. Top-Selling Products (by quantity)
-![Top products by units sold](results/graphs/3_top_selling_products.png)
+The checked-in results were regenerated from
+`data/cleaned/online_retail_clean.tsv` and verified exactly at the integer-unit
+level.
 
-| Rank | Product | Units sold |
-|-----:|---------|-----------:|
-| 1 | World War 2 Gliders Asstd Designs | 54,711 |
-| 2 | Jumbo Bag Red Retrospot | 47,488 |
-| 3 | Popcorn Holder | 36,546 |
-| 4 | Assorted Colour Bird Ornament | 36,333 |
-| 5 | Pack of 72 Retrospot Cake Cases | 36,228 |
+- Total revenue: £8,379,389.95
+- Products: 3,871
+- Countries: 37
+- Top product by revenue: Regency Cakestand 3 Tier, £140,649.25
+- Top product by units: World War 2 Gliders Asstd Designs, 54,175 units
+- Top country: United Kingdom, 82.3% of revenue
+- Best month: 2011-11, £1,127,254.48
 
-Low-priced items lead on volume, while the top earner (Regency Cakestand, ~£12
-each) ranks outside the top 10 by units. Only Jumbo Bag Red Retrospot, White
-Hanging Heart T-Light Holder, Rabbit Night Light and Assorted Colour Bird Ornament
-appear in both top-10 lists.
+See:
 
-### 4. Monthly Sales
-![Monthly revenue](results/graphs/4_monthly_sales.png)
+- `results/summary/executive_summary.md`
+- `results/summary/*.csv`
+- `results/graphs/*.png`
+- `results/run_manifest.json`
+- `results/summary/benchmark.csv`
 
-Revenue is fairly flat at roughly £0.5M–£0.77M a month from December 2010 to August 2011, then
-climbs through autumn to a peak of **£1.44M in November 2011** (pre-Christmas
-wholesale buying). December 2011 looks low only because the dataset ends on
-9 December.
+## Setup
 
-Full tables are in [results/summary/](results/summary/) and the raw MapReduce
-output is in [results/output/](results/output/).
+Tested with:
 
-## Project structure
+- Python 3.12.3
+- pandas 3.0.6
+- openpyxl 3.1.5
+- matplotlib 3.11.2
+- FastAPI 0.143.0
+- Hadoop Streaming compatible Hadoop 3.x setup for the Hadoop run
 
-```
-├── backend/
-│   ├── main.py                 FastAPI REST API serving the results
-│   ├── requirements.txt
-│   └── tests/test_api.py       API tests
-├── hadoop/conf/                single-node Hadoop config (core, hdfs, mapred, yarn)
-├── mapreduce/
-│   ├── sales_by_product/       mapper.py, reducer.py
-│   ├── sales_by_country/       mapper.py, reducer.py
-│   ├── top_selling_products/   mapper.py, reducer.py
-│   └── monthly_sales/          mapper.py, reducer.py
-├── scripts/
-│   ├── download_data.sh        downloads the dataset into data/raw/
-│   ├── hadoop_start.sh         starts HDFS + YARN (hadoop_stop.sh stops them)
-│   ├── hadoop_env.sh           Hadoop environment variables for your shell
-│   ├── clean_data.py           cleaning step → data/cleaned/online_retail_clean.tsv
-│   ├── verify_results.py       checks MapReduce output against pandas
-│   └── visualize.py            graphs + ranked CSV tables
-├── tests/test_mapreduce.py     unit tests for every mapper/reducer
-├── data/sample/                5,000-row sample of the cleaned data
-├── results/
-│   ├── output/<job>/part-00000 MapReduce output
-│   ├── summary/*.csv           ranked tables
-│   ├── graphs/*.png            charts
-│   ├── hadoop_screenshots/     HDFS / YARN web UI screenshots from the Hadoop run
-│   └── hadoop_run_log.txt      full Hadoop job log with counters
-├── run_hadoop.sh               runs all jobs on Hadoop via Hadoop Streaming
-├── run_local.sh                runs the same jobs locally (map | sort | reduce)
-└── run_pipeline.sh             end-to-end: download → clean → MapReduce → verify → graphs
-```
-
-## How to run
-
-### Prerequisites
-
-- Python 3.8+ and the packages in `requirements.txt`:
-  ```bash
-  pip install -r requirements.txt
-  ```
-- For the Hadoop run: Hadoop 3.x and Java 17 (a single-node cluster is enough).
-
-### Option A — on Hadoop
-
-**1. Install Hadoop (one time).** On macOS, Homebrew also installs the Java it needs:
+Install dependencies:
 
 ```bash
-brew install hadoop
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+pip install -r backend/requirements.txt
 ```
 
-On Linux, download Hadoop from https://hadoop.apache.org/releases.html and set
-`HADOOP_HOME` and `JAVA_HOME` before running the scripts below.
+Download and clean the dataset:
 
-**2. Start the single-node cluster.** The project's config is in
-[hadoop/conf/](hadoop/conf/). The script starts every daemon directly, so it needs
-no SSH or sudo setup. It formats HDFS the first time it runs.
+```bash
+./scripts/download_data.sh
+.venv/bin/python scripts/clean_data.py
+```
+
+Run the full local pipeline:
+
+```bash
+./run_pipeline.sh local
+```
+
+Run on Hadoop:
 
 ```bash
 ./scripts/hadoop_start.sh
+./run_pipeline.sh hadoop
+./scripts/hadoop_stop.sh
 ```
 
-`jps` should now list NameNode, DataNode, ResourceManager, NodeManager and JobHistoryServer.
+`run_pipeline.sh` writes MapReduce output to a temporary run directory, verifies
+the output, and publishes it only after verification passes.
 
-| Web UI | URL |
-|--------|-----|
-| HDFS NameNode (files, storage) | http://localhost:9870 |
-| YARN (running and finished jobs) | http://localhost:8088 |
-| MapReduce job history (counters) | http://localhost:19888 |
+## Verification And Tests
 
-**3. Run the pipeline on Hadoop.**
+Verify current output against an independent pandas calculation:
 
 ```bash
-./scripts/download_data.sh          # get the dataset
-python3 scripts/clean_data.py       # clean it
-./run_hadoop.sh                     # upload to HDFS and run the 4 jobs on YARN
-python3 scripts/verify_results.py   # check the results
-python3 scripts/visualize.py        # build graphs + tables
+.venv/bin/python scripts/verify_results.py data/cleaned/online_retail_clean.tsv
 ```
 
-or all at once: `./run_pipeline.sh hadoop`
-
-**4. Stop the cluster when you're done:** `./scripts/hadoop_stop.sh`
-
-To use Hadoop commands yourself (for example `hdfs dfs -ls /user/$USER/retail/output`),
-first run `source scripts/hadoop_env.sh` in your terminal.
-
-`run_hadoop.sh` uploads the cleaned file to `/user/$USER/retail/input`, then runs
-each job like this:
+Run tests:
 
 ```bash
-hadoop jar $HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-*.jar \
-  -files mapreduce/sales_by_country/mapper.py,mapreduce/sales_by_country/reducer.py \
-  -mapper "python3 mapper.py" \
-  -combiner "python3 reducer.py" \
-  -reducer "python3 reducer.py" \
-  -input /user/$USER/retail/input \
-  -output /user/$USER/retail/output/sales_by_country
+.venv/bin/python -m unittest discover tests
+.venv/bin/python -m unittest discover -s backend/tests -t .
 ```
 
-Then it copies each job's output from HDFS back to `results/output/`. You can
-set `HDFS_BASE`, `STREAMING_JAR` and `NUM_REDUCERS` as environment variables.
+Coverage includes cleaning/cancellation reconciliation, exact integer MapReduce
+aggregation, combiner equivalence, empty/malformed rows, API CORS behavior,
+disabled pipeline execution, malformed output files and subprocess cleanup.
 
-### Option B — without Hadoop (local simulation)
+## Benchmarking
 
-`run_local.sh` runs the same mapper and reducer scripts, and uses Unix `sort`
-for the shuffle and sort step. This is how Hadoop Streaming itself is usually
-tested:
+Run a repeatable local benchmark without overwriting published results:
 
 ```bash
-cat data/cleaned/online_retail_clean.tsv \
-  | python3 mapreduce/sales_by_country/mapper.py \
-  | LC_ALL=C sort -t $'\t' -k1,1 \
-  | python3 mapreduce/sales_by_country/reducer.py
+.venv/bin/python scripts/benchmark.py data/sample/online_retail_sample.tsv --label sample-current
 ```
+
+The script records input identity, row count, file size, duration, output key
+counts, environment and verification status in `results/summary/benchmark.csv`.
+
+Do not treat a single-node Hadoop run as proof that Hadoop is faster for this
+dataset. It is a MapReduce scalability demonstration unless measured on a
+multi-node workload.
+
+## API
+
+Start the API:
 
 ```bash
-./run_pipeline.sh            # full pipeline, local mode
-./run_local.sh data/sample/online_retail_sample.tsv   # quick try on the sample
+RETAIL_ENABLE_PIPELINE=0 .venv/bin/uvicorn backend.main:app --reload --port 8000
 ```
 
-(Running on the sample overwrites `results/output/`; run the full pipeline again
-to restore the full results.)
+Endpoints:
 
-### Tests
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | result status: missing, stale, running or verified |
+| GET | `/api/summary` | headline metrics |
+| GET | `/api/products/revenue?top=10&search=` | products by revenue |
+| GET | `/api/products/quantity?top=10&search=` | products by units |
+| GET | `/api/countries?top=50` | revenue by country |
+| GET | `/api/monthly` | revenue by month |
+| GET | `/api/graphs` | generated chart URLs |
+| POST | `/api/pipeline/run?mode=local|hadoop` | disabled unless `RETAIL_ENABLE_PIPELINE=1` |
+| GET | `/api/pipeline/status` | background run status and result state |
+
+CORS defaults to localhost development origins. Configure trusted origins with:
 
 ```bash
-python3 -m unittest discover tests                  # MapReduce jobs
-python3 -m unittest discover -s backend/tests -t .  # backend API
+RETAIL_CORS_ORIGINS=http://localhost:3000,https://your-domain.example
 ```
 
-## Hadoop run
+## Dataset Citation
 
-The four jobs were run on a single-node Hadoop 3.5.0 cluster (HDFS + YARN) with
-Java 17. All four finished with state `SUCCEEDED`, using 2 map tasks and 1 reduce
-task each. The output fetched from HDFS matches the local run byte for byte.
-The full job log with all counters is in
-[results/hadoop_run_log.txt](results/hadoop_run_log.txt).
-
-Hadoop counters show how much the combiner saves. Each job reads 519,516 input
-records (44.6 MB). The combiner adds up values on the map side, so far fewer
-records go through the shuffle to the reducer:
-
-| Job | Map output records | After combiner (shuffled) | Reduce output (keys) |
-|-----|-------------------:|--------------------------:|---------------------:|
-| sales_by_product | 519,516 | 6,950 | 3,998 |
-| sales_by_country | 519,516 | 70 | 38 |
-| top_selling_products | 519,516 | 6,950 | 3,998 |
-| monthly_sales | 519,516 | 14 | 13 |
-
-| HDFS NameNode | HDFS output directories |
-|---|---|
-| ![HDFS overview](results/hadoop_screenshots/1_hdfs_namenode_overview.png) | ![HDFS file browser](results/hadoop_screenshots/2_hdfs_file_browser.png) |
-| **YARN applications** | **MapReduce job history** |
-| ![YARN applications](results/hadoop_screenshots/3_yarn_applications.png) | ![Job history](results/hadoop_screenshots/4_job_history.png) |
-
-## Backend API
-
-[backend/main.py](backend/main.py) is a FastAPI server. It reads the MapReduce
-output files and serves them as JSON so a frontend can display them. It re-reads
-a file only when that file has changed, so running the pipeline again updates
-the API without a restart.
-
-```bash
-pip install -r backend/requirements.txt
-uvicorn backend.main:app --reload --port 8000     # run from the project root
-```
-
-Interactive docs: http://localhost:8000/docs
-
-| Method | Endpoint | Returns |
-|--------|----------|---------|
-| GET | `/api/health` | status and which job results are available |
-| GET | `/api/summary` | total revenue and units, product/country counts, top product, top country, best month |
-| GET | `/api/products/revenue?top=10&search=` | Job 1: products ranked by revenue |
-| GET | `/api/products/quantity?top=10&search=` | Job 3: products ranked by units sold |
-| GET | `/api/countries?top=50` | Job 2: countries ranked by revenue, with % share |
-| GET | `/api/monthly` | Job 4: revenue per month with month-over-month % change |
-| GET | `/api/graphs` | list of chart URLs (images served under `/graphs/...`) |
-| POST | `/api/pipeline/run?mode=local\|hadoop` | starts clean → MapReduce → verify → graphs in the background (returns 409 if already running) |
-| GET | `/api/pipeline/status` | `idle` / `running` / `succeeded` / `failed`, plus the last 50 log lines |
-
-Example:
-
-```bash
-curl "http://localhost:8000/api/products/revenue?top=2"
-```
-```json
-[{"rank":1,"product":"Regency Cakestand 3 Tier","product_raw":"REGENCY CAKESTAND 3 TIER","revenue":169505.64,"share_pct":1.73},
- {"rank":2,"product":"White Hanging Heart T-light Holder","product_raw":"WHITE HANGING HEART T-LIGHT HOLDER","revenue":100052.42,"share_pct":1.02}]
-```
-
-The API returns `503` for results endpoints until the pipeline has produced
-output. CORS allows any origin by default; set `RETAIL_CORS_ORIGINS` (comma-separated)
-to restrict it. `RETAIL_RESULTS_DIR` points it at a different results folder.
-
-## Verification
-
-`scripts/verify_results.py` runs all four aggregations again with pandas
-`groupby` and compares every key and total with the MapReduce output:
-
-```
-[PASS] sales_by_product       keys= 3998  key mismatches=0  value mismatches=0
-[PASS] sales_by_country       keys=   38  key mismatches=0  value mismatches=0
-[PASS] top_selling_products   keys= 3998  key mismatches=0  value mismatches=0
-[PASS] monthly_sales          keys=   13  key mismatches=0  value mismatches=0
-```
-
-## Tech stack
-
-Hadoop · HDFS · MapReduce · Hadoop Streaming · Python · pandas (cleaning and verification) · Matplotlib · FastAPI (backend API)
-
-## Dataset citation
-
-Chen, D. (2015). *Online Retail* [Dataset]. UCI Machine Learning Repository.
+Chen, D. (2015). Online Retail [Dataset]. UCI Machine Learning Repository.
 https://doi.org/10.24432/C5BW33

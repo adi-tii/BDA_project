@@ -11,7 +11,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 INPUT="${1:-$ROOT/data/cleaned/online_retail_clean.tsv}"
-OUT="$ROOT/results/output"
+OUT="${RETAIL_OUTPUT_DIR:-$ROOT/results/output}"
 JOBS=(sales_by_product sales_by_country top_selling_products monthly_sales)
 
 [[ -f "$INPUT" ]] || { echo "Input not found: $INPUT (run scripts/clean_data.py first)"; exit 1; }

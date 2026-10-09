@@ -1,39 +1,38 @@
 rank,country,revenue,share_pct
-1,United Kingdom,8314970.56,84.71
-2,Netherlands,283443.54,2.89
-3,EIRE,262162.03,2.67
-4,Germany,203605.08,2.07
-5,France,182697.39,1.86
-6,Australia,137062.85,1.40
-7,Switzerland,52712.50,0.54
-8,Spain,52029.97,0.53
-9,Japan,37314.37,0.38
-10,Belgium,36813.69,0.38
-11,Sweden,35214.33,0.36
-12,Norway,32319.31,0.33
-13,Portugal,26831.26,0.27
-14,Channel Islands,19997.54,0.20
-15,Finland,18344.88,0.19
-16,Denmark,18081.24,0.18
-17,Italy,15573.99,0.16
-18,Cyprus,12940.91,0.13
-19,Hong Kong,9744.19,0.10
-20,Singapore,9120.39,0.09
-21,Austria,8742.68,0.09
-22,Israel,8129.41,0.08
-23,Poland,6909.85,0.07
-24,Unspecified,4740.94,0.05
-25,Greece,4425.52,0.05
-26,Iceland,4310.00,0.04
-27,Canada,3115.44,0.03
-28,Malta,2030.79,0.02
-29,United Arab Emirates,1864.78,0.02
-30,USA,1730.92,0.02
-31,Lebanon,1693.88,0.02
-32,Lithuania,1661.06,0.02
-33,European Community,1159.25,0.01
-34,Brazil,1143.60,0.01
-35,RSA,1002.31,0.01
-36,Bahrain,754.14,0.01
-37,Czech Republic,750.98,0.01
-38,Saudi Arabia,145.92,0.00
+1,United Kingdom,6899784.62,82.34
+2,Netherlands,283839.54,3.39
+3,EIRE,252625.87,3.01
+4,Germany,204045.23,2.44
+5,France,182249.43,2.17
+6,Australia,137199.05,1.64
+7,Switzerland,52290.50,0.62
+8,Spain,52083.97,0.62
+9,Japan,37314.37,0.45
+10,Sweden,36828.83,0.44
+11,Belgium,36813.69,0.44
+12,Norway,32339.11,0.39
+13,Portugal,26524.05,0.32
+14,Channel Islands,19997.54,0.24
+15,Finland,18344.88,0.22
+16,Denmark,18081.24,0.22
+17,Italy,15618.59,0.19
+18,Cyprus,13137.26,0.16
+19,Singapore,9120.39,0.11
+20,Austria,8742.68,0.10
+21,Israel,7215.84,0.09
+22,Poland,6909.85,0.08
+23,Greece,4425.52,0.05
+24,Iceland,4310.00,0.05
+25,Canada,3115.44,0.04
+26,Unspecified,2660.77,0.03
+27,Malta,2070.59,0.02
+28,United Arab Emirates,1864.78,0.02
+29,USA,1730.92,0.02
+30,Lebanon,1693.88,0.02
+31,Lithuania,1661.06,0.02
+32,European Community,1159.25,0.01
+33,Brazil,1143.60,0.01
+34,RSA,1002.31,0.01
+35,Czech Republic,750.98,0.01
+36,Bahrain,548.40,0.01
+37,Saudi Arabia,145.92,0.00

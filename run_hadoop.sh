@@ -16,7 +16,7 @@ INPUT="${1:-$ROOT/data/cleaned/online_retail_clean.tsv}"
 HDFS_BASE="${HDFS_BASE:-/user/$USER/retail}"
 HDFS_INPUT="$HDFS_BASE/input"
 NUM_REDUCERS="${NUM_REDUCERS:-1}"
-OUT="$ROOT/results/output"
+OUT="${RETAIL_OUTPUT_DIR:-$ROOT/results/output}"
 JOBS=(sales_by_product sales_by_country top_selling_products monthly_sales)
 
 # Use the project's single-node setup (scripts/hadoop_env.sh) unless Hadoop
