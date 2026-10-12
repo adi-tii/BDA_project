@@ -385,6 +385,7 @@ Open the interactive API documentation at [http://localhost:8000/docs](http://lo
 | `POST` | `/api/pipeline/run?mode=local` | Starts the pipeline in local mode when enabled |
 | `POST` | `/api/pipeline/run?mode=hadoop` | Starts the pipeline in Hadoop mode when enabled |
 | `GET` | `/api/pipeline/status` | Background run status, result state and recent logs |
+| `GET` | `/api/data-quality` | Data-cleaning counts, rejection reasons and cleaning policy |
 
 Example request:
 
