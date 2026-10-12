@@ -1,0 +1,232 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/outfit";
+@import "@fontsource/fira-code/400.css";
+@import "@fontsource/fira-code/500.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   Theme tokens: the supplied RetailIQ theme, unchanged.
+   Light is the base; the .dark class (set on <html>) switches to dark.
+--------------------------------------------------------------------------- */
+:root {
+  --card: #ffffff;
+  --ring: #e05d38;
+  --input: #f4f5f7;
+  --muted: #f9fafb;
+  --accent: #d6e4f0;
+  --border: #cccccc;
+  --radius: 0.5rem;
+  --chart-1: #7399bf;
+  --chart-2: #e16f41;
+  --chart-3: #d54450;
+  --chart-4: #e2b146;
+  --chart-5: #3c4c76;
+  --popover: #ffffff;
+  --primary: #df6035;
+  --sidebar: #dddfe2;
+  --spacing: 0.25rem;
+  --font-mono: Fira Code, monospace;
+  --font-sans: Outfit, sans-serif;
+  --secondary: #2f4b79;
+  --background: #e8ebed;
+  --font-serif: Merriweather, serif;
+  --foreground: #333333;
+  --destructive: #ef4444;
+  --shadow-blur: 3px;
+  --shadow-color: #1a1a1a;
+  --sidebar-ring: #e05d38;
+  --shadow-spread: 0px;
+  --letter-spacing: 0em;
+  --shadow-opacity: 0.1;
+  --sidebar-accent: #d6e4f0;
+  --sidebar-border: #e5e7eb;
+  --card-foreground: #333333;
+  --shadow-offset-x: 0px;
+  --shadow-offset-y: 1px;
+  --sidebar-primary: #e05d38;
+  --muted-foreground: #6b7280;
+  --accent-foreground: #1e3a8a;
+  --popover-foreground: #333333;
+  --primary-foreground: #ffffff;
+  --sidebar-foreground: #333333;
+  --secondary-foreground: #ffffff;
+  --destructive-foreground: #ffffff;
+  --sidebar-accent-foreground: #1e3a8a;
+  --sidebar-primary-foreground: #ffffff;
+}
+
+.dark {
+  --card: #202020;
+  --ring: #e05d38;
+  --input: #303030;
+  --muted: #2a2a2a;
+  --accent: #2a3656;
+  --border: #353535;
+  --radius: 0.5rem;
+  --chart-1: #85a6c7;
+  --chart-2: #e16f41;
+  --chart-3: #d54450;
+  --chart-4: #e2b146;
+  --chart-5: #3c4c76;
+  --popover: #202020;
+  --primary: #df6035;
+  --sidebar: #1f1f1f;
+  --spacing: 0.25rem;
+  --font-mono: Fira Code, monospace;
+  --font-sans: Outfit, sans-serif;
+  --secondary: #284167;
+  --background: #1a1a1a;
+  --font-serif: Merriweather, serif;
+  --foreground: #e5e5e5;
+  --destructive: #ef4444;
+  --shadow-blur: 3px;
+  --shadow-color: #1a1a1a;
+  --sidebar-ring: #e05d38;
+  --shadow-spread: 0px;
+  --letter-spacing: 0em;
+  --shadow-opacity: 0.1;
+  --sidebar-accent: #2a3656;
+  --sidebar-border: #353535;
+  --card-foreground: #e5e5e5;
+  --shadow-offset-x: 0px;
+  --shadow-offset-y: 1px;
+  --sidebar-primary: #e05d38;
+  --muted-foreground: #808080;
+  --accent-foreground: #bfdbfe;
+  --popover-foreground: #e5e5e5;
+  --primary-foreground: #ffffff;
+  --sidebar-foreground: #e5e5e5;
+  --secondary-foreground: #e5e5e5;
+  --destructive-foreground: #ffffff;
+  --sidebar-accent-foreground: #bfdbfe;
+  --sidebar-primary-foreground: #ffffff;
+}
+
+/* Tailwind 4 mapping of the tokens above (colour names match the theme). */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+  --font-sans: "Outfit Variable", Outfit, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Fira Code", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body { @apply bg-background text-foreground font-sans antialiased; text-rendering: optimizeLegibility; }
+  button:not(:disabled), [role="button"], summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  ::selection { background: color-mix(in oklab, var(--primary) 30%, transparent); }
+}
+
+/* Numbers in tables and tiles line up. */
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------------------
+   Overview motion. One orchestrated moment: the pipeline lights up stage by
+   stage, then the beams keep running at a speed that reflects the real state.
+--------------------------------------------------------------------------- */
+.flow { --beam-speed: 2.6s; --beam-color: var(--chart-1); }
+.flow[data-state="running"] { --beam-speed: 0.7s; --beam-color: var(--primary); }
+.flow[data-state="offline"] { --beam-speed: 0s; --beam-color: var(--muted-foreground); }
+
+.flow-node { opacity: 0; animation: node-in 520ms cubic-bezier(.2,.7,.2,1) forwards; animation-delay: calc(var(--i, 0) * 220ms); }
+.flow-beam { position: relative; overflow: hidden; border-radius: 99px; background: color-mix(in oklab, var(--border) 80%, transparent); }
+.flow-beam::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0;
+  background-image: linear-gradient(90deg, transparent 0 35%, var(--beam-color) 50%, transparent 65% 100%);
+  background-size: 200% 100%;
+  animation: beam-run var(--beam-speed) linear infinite, beam-in 400ms ease forwards;
+  animation-delay: 0s, calc(var(--i, 0) * 220ms + 260ms);
+}
+.flow[data-state="offline"] .flow-beam::after { animation: none; opacity: 0; }
+@media (max-width: 1279px) {
+  .flow-beam::after { background-image: linear-gradient(180deg, transparent 0 35%, var(--beam-color) 50%, transparent 65% 100%); background-size: 100% 200%; animation-name: beam-run-v, beam-in; }
+}
+.flow-chip { opacity: 0; animation: node-in 420ms ease forwards; animation-delay: calc(1100ms + var(--i, 0) * 120ms); }
+
+@keyframes node-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes beam-in { to { opacity: 1; } }
+@keyframes beam-run { from { background-position: 200% 0; } to { background-position: -100% 0; } }
+@keyframes beam-run-v { from { background-position: 0 200%; } to { background-position: 0 -100%; } }
+
+/* Pointer-tracked spotlight on tiles that are links. */
+.spot { position: relative; isolation: isolate; }
+.spot::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--primary) 14%, transparent), transparent 70%);
+  transition: opacity .25s ease;
+}
+.spot:hover::before, .spot:focus-visible::before { opacity: 1; }
+
+/* Sparkline reveal, ring draw-in and seal check. */
+.reveal-x { animation: reveal-x 1.1s .4s ease-out both; }
+@keyframes reveal-x { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.draw { stroke-dasharray: var(--len, 1000); stroke-dashoffset: var(--len, 1000); animation: draw 1.2s .5s ease-out forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.seal-check { stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw-check .6s .25s ease-out forwards; }
+@keyframes draw-check { to { stroke-dashoffset: 0; } }
+.pulse-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
+@keyframes pulse-dot { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+.spin-slow { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Hyper-grid background (Overview). Animations the component's class names expect. */
+@keyframes pulse-slow { 0%,100% { opacity: .6; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.animate-pulse-slow { animation: pulse-slow 8s ease-in-out infinite; }
+.animation-delay-2000 { animation-delay: 2s; }
+
+/* Native <dialog> (lightbox, confirm). */
+dialog.sheet { margin: auto; max-width: min(96vw, 1100px); border: 1px solid var(--border); border-radius: 14px; background: var(--card); color: var(--card-foreground); padding: 0; }
+dialog.sheet::backdrop { background: rgb(0 0 0 / .6); backdrop-filter: blur(2px); }
+dialog.sheet[open] { animation: node-in .22s ease; }
+
+.thin-scroll { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-node, .flow-chip { animation: none; opacity: 1; }
+  .flow-beam::after { animation: none; opacity: .6; background-position: 50% 50%; }
+  .draw, .seal-check { animation: none; stroke-dashoffset: 0; }
+  .reveal-x { animation: none; }
+  .pulse-dot, .spin-slow { animation: none; }
+  .animate-pulse-slow { animation: none; }
+  dialog.sheet[open] { animation: none; }
+}

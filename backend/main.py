@@ -49,6 +49,7 @@ class ResultStore:
         self.results_dir = Path(results_dir)
         self.output_dir = Path(results_dir) / "output"
         self.manifest_path = Path(results_dir) / "run_manifest.json"
+        self.data_quality_path = Path(results_dir) / "data_quality_report.json"
         self._cache = {}
 
     def path(self, job):
@@ -95,6 +96,19 @@ class ResultStore:
             return json.loads(self.manifest_path.read_text(encoding="utf-8"))
         except Exception:
             return {"verification_status": "invalid_manifest"}
+
+    def data_quality(self):
+        """Return the cleaner's data_quality_report.json as-is."""
+        if not self.data_quality_path.exists():
+            raise HTTPException(
+                status_code=404,
+                detail="No data-quality report yet. Run the pipeline first "
+                       "(POST /api/pipeline/run or ./run_pipeline.sh).")
+        try:
+            import json
+            return json.loads(self.data_quality_path.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            raise HTTPException(status_code=500, detail="Invalid data-quality report") from exc
 
     def status(self, runner_status):
         available = [j for j in JOBS if self.path(j).exists()]
@@ -273,6 +287,11 @@ def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_defaul
         """URLs of the generated Matplotlib charts."""
         return [{"name": p.stem, "url": f"/graphs/{p.name}"}
                 for p in sorted(graphs_dir.glob("*.png"))]
+
+    @app.get("/api/data-quality", tags=["results"])
+    def data_quality():
+        """Cleaning counts, rejection reasons and policy from the data cleaner."""
+        return store.data_quality()
 
     @app.post("/api/pipeline/run", status_code=202, tags=["pipeline"])
     def run_pipeline(mode: Literal["local", "hadoop"] = "local"):

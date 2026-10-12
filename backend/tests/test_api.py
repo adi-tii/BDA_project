@@ -34,6 +34,9 @@ def make_results_dir(jobs=FAKE_OUTPUT):
     (tmp / "graphs").mkdir()
     (tmp / "graphs" / "1_sales_by_product.png").write_bytes(b"\x89PNG fake")
     (tmp / "run_manifest.json").write_text('{"verification_status":"passed"}')
+    (tmp / "data_quality_report.json").write_text(
+        '{"counts":{"input_rows":10,"output_rows":8,"rows_removed":2},'
+        '"rejected_rows_by_reason":{"missing_customer_id":2}}')
     return tmp
 
 
@@ -155,6 +158,11 @@ class ResultsApiTest(unittest.TestCase):
                                  "url": "/graphs/1_sales_by_product.png"}])
         self.assertTrue((make_results_dir() / body[0]["url"].lstrip("/")).exists())
 
+    def test_data_quality(self):
+        body = self.client.get("/api/data-quality").json()
+        self.assertEqual(body["counts"], {"input_rows": 10, "output_rows": 8, "rows_removed": 2})
+        self.assertEqual(body["rejected_rows_by_reason"], {"missing_customer_id": 2})
+
     def test_invalid_top_constraint_declared(self):
         route = self.client._route("GET", "/api/products/revenue")
         top = inspect.signature(route.endpoint).parameters["top"].default
@@ -177,6 +185,18 @@ class MissingResultsTest(unittest.TestCase):
         resp = client.get("/api/summary")
         self.assertEqual(resp.status_code, 503)
         self.assertIn("Run the pipeline", resp.json()["detail"])
+
+    def test_data_quality_missing_returns_404(self):
+        results = make_results_dir()
+        (results / "data_quality_report.json").unlink()
+        resp = DirectAppClient(create_app(results)).get("/api/data-quality")
+        self.assertEqual(resp.status_code, 404)
+        self.assertIn("Run the pipeline", resp.json()["detail"])
+
+    def test_data_quality_malformed_returns_500(self):
+        results = make_results_dir()
+        (results / "data_quality_report.json").write_text("{not json")
+        self.assertEqual(DirectAppClient(create_app(results)).get("/api/data-quality").status_code, 500)
 
     def test_malformed_output_returns_500(self):
         client = DirectAppClient(create_app(make_results_dir(jobs={
