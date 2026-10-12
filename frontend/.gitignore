@@ -2,3 +2,8 @@ node_modules
 dist
 .DS_Store
 *.log
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
