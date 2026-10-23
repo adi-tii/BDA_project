@@ -21,6 +21,7 @@ OUTPUT_DIR = os.environ.get("RETAIL_OUTPUT_DIR", os.path.join(ROOT, "results", "
 GRAPH_DIR = os.path.join(ROOT, "results", "graphs")
 SUMMARY_DIR = os.path.join(ROOT, "results", "summary")
 QUALITY_REPORT = os.path.join(ROOT, "results", "data_quality_report.json")
+DATASET_TYPE = os.environ.get("RETAIL_DATASET_TYPE", "synthetic_benchmark")
 
 BAR_COLOR = "#2a78d6"
 TEXT = "#0b0b0b"
@@ -111,7 +112,7 @@ def monthly_chart(rows, filename):
     fig, ax = plt.subplots(figsize=(11, 5), facecolor=SURFACE)
     ax.plot(months, values, color=BAR_COLOR, linewidth=2, marker="o", markersize=5)
     style_axes(ax, "Monthly Revenue",
-               "Dec 2010 - Dec 2011; Dec 2011 covers only 1-9 Dec")
+               "Synthetic benchmark data; month labels reflect generated timestamps")
     ax.yaxis.set_major_formatter(FuncFormatter(money))
     ax.grid(axis="y", color=GRID, linewidth=0.8)
     ax.set_axisbelow(True)
@@ -121,9 +122,10 @@ def monthly_chart(rows, filename):
     ax.annotate(f"Peak {months[peak]}: {money(values[peak])}",
                 (peak, values[peak]), xytext=(0, 10), textcoords="offset points",
                 ha="center", fontsize=9, color=TEXT)
-    ax.annotate(money(values[-1]) + " (partial)", (len(values) - 1, values[-1]),
-                xytext=(-8, -4), textcoords="offset points", ha="right",
-                fontsize=8.5, color=MUTED)
+    if DATASET_TYPE != "synthetic_benchmark" and months[-1].startswith("2011-12"):
+        ax.annotate(money(values[-1]) + " (partial)", (len(values) - 1, values[-1]),
+                    xytext=(-8, -4), textcoords="offset points", ha="right",
+                    fontsize=8.5, color=MUTED)
     fig.tight_layout()
     fig.savefig(os.path.join(GRAPH_DIR, filename), dpi=150)
     plt.close(fig)
@@ -151,6 +153,7 @@ def write_executive_summary(product_rev, country_rev, product_qty, monthly, top)
     path = os.path.join(SUMMARY_DIR, "executive_summary.md")
     with open(path, "w", encoding="utf-8") as f:
         f.write("# Executive Summary\n\n")
+        f.write("**Dataset:** Synthetic retail benchmark derived from source-informed resampling. These figures are for pipeline/scalability validation and must not be interpreted as actual business performance.\n\n")
         f.write(f"- Total validated revenue is £{pounds(total_rev):,.2f} across "
                 f"{len(product_rev):,} products and {len(country_rev):,} countries.\n")
         f.write(f"- Highest revenue product: {string.capwords(product_label(top_rev[0]).lower())} "
@@ -164,8 +167,9 @@ def write_executive_summary(product_rev, country_rev, product_qty, monthly, top)
             f.write(f"Strongest month-over-month gain: {strongest[0]} "
                     f"(+£{pounds(strongest[1]):,.2f}); weakest change: {weakest[0]} "
                     f"({pounds(weakest[1]):+,.2f} pounds). ")
-        f.write("December 2011 covers only the first nine days and should not be read as a full month.\n")
-        if counts:
+        if DATASET_TYPE != "synthetic_benchmark":
+            f.write("December 2011 covers only the first nine days and should not be read as a full month.\n")
+        if counts and DATASET_TYPE != "synthetic_benchmark":
             f.write(f"- Data-quality caveat: {counts.get('matched_cancellations', 0):,} cancellations were matched, "
                     f"{counts.get('ambiguous_cancellations', 0):,} were ambiguous, and "
                     f"{counts.get('unmatched_cancellations', 0):,} were unmatched. "

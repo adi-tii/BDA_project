@@ -15,10 +15,10 @@ import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const STAGES = [
-  { title: 'Dataset preparation', text: 'Clean and validate the source rows', file: 'scripts/clean_data.py' },
+  { title: 'Synthetic dataset', text: 'Read the 5 GB benchmark TSV partitions', file: 'data/synthetic/retail_5gb/part-*.tsv' },
   { title: 'Map phase', text: 'Turn each record into a key and value', file: 'mapreduce/*/mapper.py' },
   { title: 'Shuffle and reduce', text: 'Group keys and aggregate the metrics', file: 'mapreduce/*/reducer.py' },
-  { title: 'Verification', text: 'Compare outputs with reference calculations', file: 'scripts/verify_results.py' },
+  { title: 'Verification', text: 'Independently aggregate all partitions and compare every result key', file: 'scripts/verify_synthetic_results.py' },
   { title: 'Results and charts', text: 'Publish summary tables and visualisations', file: 'scripts/visualize.py' },
 ]
 const MODES = [
@@ -51,7 +51,7 @@ function StageRail({ running, passed }) {
 export default function Pipeline() {
   const queryClient = useQueryClient()
   const status = usePipelineStatus()
-  const [mode, setMode] = useState('local')
+  const [mode, setMode] = useState('hadoop')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [locked, setLocked] = useState(readLock)
   const logRef = useRef(null)
@@ -208,7 +208,7 @@ export default function Pipeline() {
         onClose={() => setConfirmOpen(false)}
         onConfirm={() => run.mutate()}
       >
-        This cleans the dataset, reruns the four MapReduce jobs and replaces the published results in <code className="font-mono text-xs">results/output</code>. Dashboards update when it finishes.
+        This processes the synthetic 5 GB dataset, verifies the four MapReduce jobs and replaces the published results in <code className="font-mono text-xs">results/output</code>. Dashboards update when it finishes.
       </ConfirmDialog>
     </>
   )

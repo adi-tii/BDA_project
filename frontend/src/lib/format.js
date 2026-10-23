@@ -59,10 +59,5 @@ export function exportCsv(filename, rows) {
   a.click()
   URL.revokeObjectURL(url)
 }
-
-/**
- * The UCI Online Retail data stops on 9 Dec 2011, so December 2011 is a partial month
- * (see results/summary/executive_summary.md). The API does not expose this, so it is
- * recorded here as a known dataset fact and only applied when that month is present.
- */
-export const PARTIAL_MONTHS = { '2011-12': 'Partial month' }
+// Synthetic benchmark spans multiple years; no hard-coded partial month.
+export const PARTIAL_MONTHS = {}

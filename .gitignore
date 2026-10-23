@@ -12,3 +12,12 @@ venv/
 .DS_Store
 .vscode/
 .idea/
+
+# Large generated synthetic dataset
+/data/synthetic/retail_5gb/
+
+# Temporary synthetic MapReduce results
+/results/synthetic_output/
+
+# Local demo file
+/demo.txt

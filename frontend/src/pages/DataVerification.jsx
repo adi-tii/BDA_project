@@ -158,6 +158,19 @@ function DataQuality() {
     }
   }, [report])
 
+  if (report?.dataset_type === 'synthetic_benchmark') {
+    return (
+      <Card className="lg:col-span-12">
+        <CardHeader><div><CardTitle>Synthetic benchmark validation</CardTitle><CardDescription>Quality metadata for the active 5 GB synthetic dataset.</CardDescription></div><Badge variant="success">Synthetic data</Badge></CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>This dataset is generated for scalability testing. Legacy cleaning, cancellation, and rejected-row statistics do not apply and are intentionally not reported.</p>
+          <p className="text-muted-foreground">The pipeline independently recomputes product revenue, country revenue, product quantity, and monthly revenue from all TSV partitions and compares them with the MapReduce outputs.</p>
+          <p>Input rows: <strong>{number(Number(report.counts?.input_rows) || 0)}</strong> · Input size: <strong>{number(Number(report.input_bytes) || 0)} bytes</strong></p>
+        </CardContent>
+      </Card>
+    )
+  }
+
   if (query.isLoading) return <Card className="lg:col-span-12 p-5"><Skeleton className="h-64 w-full" /></Card>
   if (query.error) {
     const missing = query.error.status === 404

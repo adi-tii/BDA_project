@@ -195,7 +195,7 @@ def create_app(results_dir: Path = DEFAULT_RESULTS_DIR, pipeline_command=_defaul
 
     app = FastAPI(
         title="E-Commerce Sales Analysis API",
-        description="Hadoop MapReduce results for the UCI Online Retail dataset.",
+        description="Verified Hadoop MapReduce results for the synthetic retail scalability benchmark. Results are not actual business-performance observations.",
         version="1.0.0",
     )
     app.add_middleware(CORSMiddleware, allow_origins=cors_origins or CORS_ORIGINS,

@@ -7,9 +7,9 @@ import { number } from '@/lib/format'
  * beams run slowly when idle, quickly while a run is in progress and stop when the API is offline.
  * Output counts are the real key counts of the four result sets.
  */
-export function PipelineFlow({ state = 'idle', counts = {}, inputLabel = 'online_retail_clean.tsv' }) {
+export function PipelineFlow({ state = 'idle', counts = {}, inputLabel = 'retail_5gb/part-*.tsv' }) {
   const steps = [
-    { icon: Database, title: 'Cleaned data', sub: inputLabel },
+    { icon: Database, title: 'Synthetic TSV partitions', sub: inputLabel },
     { icon: Workflow, title: 'Map', sub: 'Emit key and value per transaction' },
     { icon: ArrowDownUp, title: 'Shuffle and sort', sub: 'Group every key together' },
     { icon: Layers3, title: 'Reduce', sub: 'Sum each group' },
