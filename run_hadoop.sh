@@ -3,8 +3,8 @@
 # Usage: ./run_hadoop.sh [input-file-or-directory]
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-INPUT="${1:-$ROOT/data/synthetic/retail_5gb}"
-HDFS_BASE="${HDFS_BASE:-/retail_synthetic}"
+INPUT="${1:?usage: run_hadoop.sh <input-file-or-directory>}"
+HDFS_BASE="${HDFS_BASE:-/retail_run}"
 HDFS_INPUT="$HDFS_BASE/input"
 NUM_REDUCERS="${NUM_REDUCERS:-1}"
 OUT="${RETAIL_OUTPUT_DIR:-$ROOT/results/output}"
@@ -17,7 +17,7 @@ if [[ -z "${STREAMING_JAR:-}" ]]; then
 fi
 [[ -f "$STREAMING_JAR" ]] || { echo "Hadoop Streaming jar not found: $STREAMING_JAR" >&2; exit 1; }
 
-# Replace only the dedicated synthetic input path, never a legacy user's HDFS path.
+# Replace only this dataset's dedicated HDFS input path ($HDFS_BASE/input).
 hdfs dfs -rm -r -f -skipTrash "$HDFS_INPUT" >/dev/null 2>&1 || true
 hdfs dfs -mkdir -p "$HDFS_INPUT"
 if [[ -d "$INPUT" ]]; then
@@ -36,7 +36,7 @@ for job in "${JOBS[@]}"; do
   echo ">> Running $job"
   hdfs dfs -rm -r -f -skipTrash "$hdfs_out" >/dev/null 2>&1 || true
   hadoop jar "$STREAMING_JAR" \
-    -D mapreduce.job.name="retail-synthetic-$job" \
+    -D mapreduce.job.name="retail-${RETAIL_DATASET_ID:-run}-$job" \
     -D mapreduce.job.reduces="$NUM_REDUCERS" \
     -files "$job_dir/mapper.py,$job_dir/reducer.py" \
     -mapper "python3 mapper.py" -combiner "python3 reducer.py" \

@@ -27,19 +27,25 @@ async function request(path, options = {}) {
   return body
 }
 
+let activeDataset = null
+/** The dataset every result request is scoped to (set by DatasetProvider). null = server default. */
+export const setActiveDataset = (id) => { activeDataset = id || null }
+const scoped = (path) => (activeDataset ? `${path}${path.includes('?') ? '&' : '?'}dataset=${encodeURIComponent(activeDataset)}` : path)
+
 const withSearch = (path, top, search) =>
   `${path}?top=${top}${search ? `&search=${encodeURIComponent(search)}` : ''}`
 
 export const api = {
-  health: (signal) => request('/api/health', { signal }),
-  summary: (signal) => request('/api/summary', { signal }),
-  productsRevenue: (top = 10, search = '', signal) => request(withSearch('/api/products/revenue', top, search), { signal }),
-  productsQuantity: (top = 10, search = '', signal) => request(withSearch('/api/products/quantity', top, search), { signal }),
-  countries: (top = 50, signal) => request(`/api/countries?top=${top}`, { signal }),
-  monthly: (signal) => request('/api/monthly', { signal }),
-  graphs: (signal) => request('/api/graphs', { signal }),
-  dataQuality: (signal) => request('/api/data-quality', { signal }),
-  pipelineStatus: (signal) => request('/api/pipeline/status', { signal }),
-  runPipeline: (mode) => request(`/api/pipeline/run?mode=${encodeURIComponent(mode)}`, { method: 'POST' }),
+  health: (signal) => request(scoped('/api/health'), { signal }),
+  summary: (signal) => request(scoped('/api/summary'), { signal }),
+  productsRevenue: (top = 10, search = '', signal) => request(scoped(withSearch('/api/products/revenue', top, search)), { signal }),
+  productsQuantity: (top = 10, search = '', signal) => request(scoped(withSearch('/api/products/quantity', top, search)), { signal }),
+  countries: (top = 50, signal) => request(scoped(`/api/countries?top=${top}`), { signal }),
+  monthly: (signal) => request(scoped('/api/monthly'), { signal }),
+  graphs: (signal) => request(scoped('/api/graphs'), { signal }),
+  dataQuality: (signal) => request(scoped('/api/data-quality'), { signal }),
+  pipelineStatus: (signal) => request(scoped('/api/pipeline/status'), { signal }),
+  datasets: (signal) => request('/api/datasets', { signal }),
+  runPipeline: (mode, dataset) => request(`/api/pipeline/run?mode=${encodeURIComponent(mode)}${dataset ? `&dataset=${encodeURIComponent(dataset)}` : ''}`, { method: 'POST' }),
   graphUrl: (url) => `${API_BASE}${url}`,
 }

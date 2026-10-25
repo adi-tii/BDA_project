@@ -59,5 +59,3 @@ export function exportCsv(filename, rows) {
   a.click()
   URL.revokeObjectURL(url)
 }
-// Synthetic benchmark spans multiple years; no hard-coded partial month.
-export const PARTIAL_MONTHS = {}

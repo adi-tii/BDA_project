@@ -7,7 +7,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import MovingGrid from '@/components/ui/hyper-grid'
 import { CountUp, ErrorState, Sparkline } from '@/components/common'
 import { useMonthly, useSummary } from '@/lib/queries'
-import { PARTIAL_MONTHS, money, moneyShort, monthLabel, number, pct } from '@/lib/format'
+import { useDataset } from '@/lib/dataset'
+import { money, moneyShort, monthLabel, number, pct } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 function Ring({ value }) {
@@ -39,6 +40,7 @@ function LinkTile({ to, className, children, label }) {
 export default function Overview() {
   const summary = useSummary()
   const monthly = useMonthly()
+  const { partialMonths } = useDataset()
 
   const s = summary.data
   const months = monthly.data || []
@@ -93,7 +95,7 @@ export default function Overview() {
               )}
               <div className="mt-1 text-[13px] text-muted-foreground">{range ? `${months.length} months, ${range}` : ' '}</div>
               <div className="mt-auto pt-4">
-                {monthly.isLoading ? <Skeleton className="h-12 w-full" /> : <Sparkline values={months.filter((m) => !PARTIAL_MONTHS[m.month]).map((m) => m.revenue)} />}
+                {monthly.isLoading ? <Skeleton className="h-12 w-full" /> : <Sparkline values={months.filter((m) => !partialMonths[m.month]).map((m) => m.revenue)} />}
                 <div className="mt-1 text-xs text-muted-foreground">Monthly revenue, full months only.</div>
               </div>
             </LinkTile>
@@ -130,7 +132,7 @@ export default function Overview() {
                   <Ring value={s?.top_country?.share_pct} />
                   <div className="min-w-0">
                     <div className="truncate text-xl font-semibold tracking-tight">{s?.top_country?.country}</div>
-                    <div className="tnum text-[13px] text-muted-foreground">{moneyShort(s?.top_country?.revenue)} of recorded revenue</div>
+                    <div className="tnum text-[13px] text-muted-foreground">{moneyShort(s?.top_country?.revenue)} of total revenue</div>
                   </div>
                 </div>
               )}

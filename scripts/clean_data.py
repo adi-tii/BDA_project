@@ -25,7 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_INPUT = os.path.join(ROOT, "data", "raw", "Online Retail.xlsx")
 DEFAULT_OUTPUT = os.path.join(ROOT, "data", "cleaned", "online_retail_clean.tsv")
 SAMPLE_OUTPUT = os.path.join(ROOT, "data", "sample", "online_retail_sample.tsv")
-DEFAULT_REPORT = os.path.join(ROOT, "results", "data_quality_report.json")
+DEFAULT_REPORT = os.environ.get("RETAIL_REPORT_PATH", os.path.join(ROOT, "results", "real", "data_quality_report.json"))
 
 NON_PRODUCT_CODES = {
     "POST", "DOT", "M", "m", "C2", "D", "S", "B", "CRUK", "PADS",

@@ -1,46 +1,67 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { useDataset } from '@/lib/dataset'
 
 const RESULT_STALE = 60_000
 
-export const useHealth = () =>
-  useQuery({ queryKey: ['health'], queryFn: ({ signal }) => api.health(signal), refetchInterval: 20_000, staleTime: 10_000 })
+export const useHealth = () => {
+  const { id, ready } = useDataset()
+  return useQuery({ queryKey: ['health', id], queryFn: ({ signal }) => api.health(signal), refetchInterval: 20_000, staleTime: 10_000, enabled: ready })
+}
 
-export const useSummary = () =>
-  useQuery({ queryKey: ['summary'], queryFn: ({ signal }) => api.summary(signal), staleTime: RESULT_STALE })
+export const useSummary = () => {
+  const { id, ready } = useDataset()
+  return useQuery({ queryKey: ['summary', id], queryFn: ({ signal }) => api.summary(signal), staleTime: RESULT_STALE, enabled: ready })
+}
 
-export const useMonthly = () =>
-  useQuery({ queryKey: ['monthly'], queryFn: ({ signal }) => api.monthly(signal), staleTime: RESULT_STALE })
+export const useMonthly = () => {
+  const { id, ready } = useDataset()
+  return useQuery({ queryKey: ['monthly', id], queryFn: ({ signal }) => api.monthly(signal), staleTime: RESULT_STALE, enabled: ready })
+}
 
 /** All countries (the dataset has 37), so every view can slice client-side. */
-export const useCountries = () =>
-  useQuery({ queryKey: ['countries'], queryFn: ({ signal }) => api.countries(500, signal), staleTime: RESULT_STALE })
+export const useCountries = () => {
+  const { id, ready } = useDataset()
+  return useQuery({ queryKey: ['countries', id], queryFn: ({ signal }) => api.countries(500, signal), staleTime: RESULT_STALE, enabled: ready })
+}
 
-export const useGraphs = () =>
-  useQuery({ queryKey: ['graphs'], queryFn: ({ signal }) => api.graphs(signal), staleTime: RESULT_STALE })
+export const useGraphs = () => {
+  const { id, ready } = useDataset()
+  return useQuery({ queryKey: ['graphs', id], queryFn: ({ signal }) => api.graphs(signal), staleTime: RESULT_STALE, enabled: ready })
+}
 
 /** 404 means the running backend predates GET /api/data-quality, so do not retry it. */
-export const useDataQuality = () =>
-  useQuery({
-    queryKey: ['data-quality'],
+export const useDataQuality = () => {
+  const { id, ready } = useDataset()
+  return useQuery({
+    queryKey: ['data-quality', id],
     queryFn: ({ signal }) => api.dataQuality(signal),
     staleTime: RESULT_STALE,
+    enabled: ready,
     retry: (count, error) => error?.status !== 404 && count < 1,
   })
+}
 
-export const usePipelineStatus = () =>
-  useQuery({
-    queryKey: ['pipeline-status'],
+export const usePipelineStatus = () => {
+  const { id, ready } = useDataset()
+  return useQuery({
+    queryKey: ['pipeline-status', id],
     queryFn: ({ signal }) => api.pipelineStatus(signal),
+    enabled: ready,
     refetchInterval: (query) => (query.state.data?.status === 'running' ? 2500 : false),
   })
+}
 
-export const useProductsRevenue = (enabled = true) =>
-  useQuery({ queryKey: ['products', 'revenue'], queryFn: ({ signal }) => api.productsRevenue(5000, '', signal), staleTime: 5 * 60_000, enabled })
+export const useProductsRevenue = (enabled = true) => {
+  const { id, ready } = useDataset()
+  return useQuery({ queryKey: ['products', 'revenue', id], queryFn: ({ signal }) => api.productsRevenue(5000, '', signal), staleTime: 5 * 60_000, enabled: enabled && ready })
+}
 
-export const useProductsQuantity = (enabled = true) =>
-  useQuery({ queryKey: ['products', 'quantity'], queryFn: ({ signal }) => api.productsQuantity(5000, '', signal), staleTime: 5 * 60_000, enabled })
+export const useProductsQuantity = (enabled = true) => {
+  const { id, ready } = useDataset()
+  return useQuery({ queryKey: ['products', 'quantity', id], queryFn: ({ signal }) => api.productsQuantity(5000, '', signal), staleTime: 5 * 60_000, enabled: enabled && ready })
+}
 
 /**
  * Revenue and quantity results joined on the product key, so every product row carries

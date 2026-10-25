@@ -250,5 +250,83 @@ class PipelineApiTest(unittest.TestCase):
         self.assertEqual(client.post("/api/pipeline/run").status_code, 403)
 
 
+def make_multi_results_dir(real_complete=True):
+    """results/<dataset>/ layout with a real and a synthetic dataset."""
+    base = Path(tempfile.mkdtemp())
+    for name in (("real", "synthetic") if real_complete else ("synthetic",)):
+        d = make_results_dir()
+        target = base / name
+        d.rename(target)
+    if real_complete:
+        (base / "real" / "run_manifest.json").write_text(
+            '{"verification_status":"passed","dataset_type":"real","partial_months":["2011-01"]}')
+    (base / "synthetic" / "run_manifest.json").write_text(
+        '{"verification_status":"passed","dataset_type":"synthetic_benchmark","date_mode":"shift",'
+        '"warnings":["dates shifted"],"first_month":"2010-12","last_month":"2011-02"}')
+    return base
+
+
+class MultiDatasetApiTest(unittest.TestCase):
+    def test_default_is_real_when_available(self):
+        client = DirectAppClient(create_app(make_multi_results_dir()))
+        body = client.get("/api/datasets").json()
+        self.assertEqual(body["default"], "real")
+        self.assertEqual([d["id"] for d in body["datasets"]], ["real", "synthetic"])
+
+    def test_default_falls_back_to_synthetic_when_real_missing(self):
+        client = DirectAppClient(create_app(make_multi_results_dir(real_complete=False)))
+        self.assertEqual(client.get("/api/datasets").json()["default"], "synthetic")
+        self.assertEqual(client.get("/api/dataset").json()["id"], "synthetic")
+
+    def test_dataset_metadata_flags_synthetic_trends_unreliable(self):
+        client = DirectAppClient(create_app(make_multi_results_dir()))
+        real = client.get("/api/dataset?dataset=real").json()
+        synth = client.get("/api/dataset?dataset=synthetic").json()
+        self.assertFalse(real["is_synthetic"])
+        self.assertTrue(real["trend_reliable"])
+        self.assertEqual(real["partial_months"], ["2011-01"])
+        self.assertTrue(synth["is_synthetic"])
+        self.assertFalse(synth["trend_reliable"])
+        self.assertEqual(synth["warnings"], ["dates shifted"])
+
+    def test_endpoints_are_scoped_to_dataset(self):
+        base = make_multi_results_dir()
+        (base / "synthetic" / "output" / "sales_by_country" / "part-00000").write_text("France\t99900\n")
+        client = DirectAppClient(create_app(base))
+        self.assertEqual(client.get("/api/countries?dataset=synthetic").json()[0]["country"], "France")
+        self.assertEqual(client.get("/api/countries?dataset=real").json()[0]["country"], "United Kingdom")
+
+    def test_unknown_dataset_is_404(self):
+        client = DirectAppClient(create_app(make_multi_results_dir()))
+        self.assertEqual(client.get("/api/summary?dataset=nope").status_code, 404)
+
+    def test_graph_urls_are_namespaced_and_cache_busted(self):
+        client = DirectAppClient(create_app(make_multi_results_dir()))
+        url = client.get("/api/graphs?dataset=synthetic").json()[0]["url"]
+        self.assertTrue(url.startswith("/graphs/synthetic/1_sales_by_product.png?v="))
+
+    def test_graph_route_rejects_traversal_and_unknown_dataset(self):
+        client = DirectAppClient(create_app(make_multi_results_dir()))
+        route = client._route("GET", "/graphs/{dataset}/{name}")
+        for dataset, name in (("real", "../run_manifest.json"), ("other", "1_sales_by_product.png"),
+                              ("real", "missing.png")):
+            with self.assertRaises(HTTPException) as ctx:
+                route.endpoint(dataset=dataset, name=name)
+            self.assertEqual(ctx.exception.status_code, 404)
+
+    def test_pipeline_command_receives_dataset(self):
+        seen = []
+        def cmd(mode, dataset):
+            seen.append((mode, dataset))
+            return [sys.executable, "-c", "print('ok')"]
+        client = DirectAppClient(create_app(make_multi_results_dir(), pipeline_command=cmd, pipeline_enabled=True))
+        self.assertEqual(client.post("/api/pipeline/run?mode=local&dataset=synthetic").status_code, 202)
+        for _ in range(100):
+            if client.get("/api/pipeline/status").json()["status"] != "running":
+                break
+            time.sleep(0.05)
+        self.assertEqual(seen, [("local", "synthetic")])
+
+
 if __name__ == "__main__":
     unittest.main()

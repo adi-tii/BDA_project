@@ -11,14 +11,18 @@ import { ConfirmDialog } from '@/components/dialogs'
 import { CopyButton, ErrorState, PageHeader, StatTile } from '@/components/common'
 import { api } from '@/lib/api'
 import { usePipelineStatus } from '@/lib/queries'
+import { useDataset } from '@/lib/dataset'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-const STAGES = [
-  { title: 'Synthetic dataset', text: 'Read the 5 GB benchmark TSV partitions', file: 'data/synthetic/retail_5gb/part-*.tsv' },
+const stagesFor = (synthetic) => [
+  synthetic
+    ? { title: 'Synthetic dataset', text: 'Read the 5 GB benchmark TSV partitions', file: 'data/synthetic/retail_5gb/part-*.tsv' }
+    : { title: 'Cleaned dataset', text: 'Clean the raw Excel file, then read the cleaned TSV', file: 'data/cleaned/online_retail_clean.tsv' },
   { title: 'Map phase', text: 'Turn each record into a key and value', file: 'mapreduce/*/mapper.py' },
   { title: 'Shuffle and reduce', text: 'Group keys and aggregate the metrics', file: 'mapreduce/*/reducer.py' },
-  { title: 'Verification', text: 'Independently aggregate all partitions and compare every result key', file: 'scripts/verify_synthetic_results.py' },
+  { title: 'Verification', text: 'Re-aggregate the input with exact integer arithmetic and compare every result key',
+    file: synthetic ? 'scripts/verify_synthetic_results.py' : 'scripts/verify_results.py' },
   { title: 'Results and charts', text: 'Publish summary tables and visualisations', file: 'scripts/visualize.py' },
 ]
 const MODES = [
@@ -31,10 +35,10 @@ const RESULT_LABELS = { sales_by_product: 'Sales by product', sales_by_country: 
 const readLock = () => { try { return sessionStorage.getItem('retailiq-pipeline-locked') === '1' } catch { return false } }
 const writeLock = (v) => { try { v ? sessionStorage.setItem('retailiq-pipeline-locked', '1') : sessionStorage.removeItem('retailiq-pipeline-locked') } catch { /* ignore */ } }
 
-function StageRail({ running, passed }) {
+function StageRail({ running, passed, stages }) {
   return (
     <ol className="grid gap-2 lg:grid-cols-5" data-state={running ? 'running' : 'idle'}>
-      {STAGES.map((s) => (
+      {stages.map((s) => (
         <li key={s.title} className="flow flex flex-col gap-2 rounded-xl border bg-background/50 p-3.5" data-state={running ? 'running' : 'idle'}>
           <div className="flex items-center gap-2">
             {running ? <Loader2 className="spin-slow size-4 text-primary" /> : passed ? <CheckCircle2 className="size-4 text-chart-1" /> : <CircleDashed className="size-4 text-muted-foreground" />}
@@ -51,13 +55,14 @@ function StageRail({ running, passed }) {
 export default function Pipeline() {
   const queryClient = useQueryClient()
   const status = usePipelineStatus()
+  const { id: datasetId, isSynthetic } = useDataset()
   const [mode, setMode] = useState('hadoop')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [locked, setLocked] = useState(readLock)
   const logRef = useRef(null)
 
   const run = useMutation({
-    mutationFn: () => api.runPipeline(mode),
+    mutationFn: () => api.runPipeline(mode, datasetId),
     onSuccess: () => { setConfirmOpen(false); queryClient.invalidateQueries({ queryKey: ['pipeline-status'] }); queryClient.invalidateQueries({ queryKey: ['health'] }) },
     onError: (error) => {
       setConfirmOpen(false)
@@ -91,7 +96,7 @@ export default function Pipeline() {
             </div>
             <Badge variant={badge}>{running && <span className="pulse-dot size-1.5 rounded-full bg-current" />}{statusLabel}</Badge>
           </CardHeader>
-          <CardContent><StageRail running={running} passed={passed && !running} /></CardContent>
+          <CardContent><StageRail stages={stagesFor(isSynthetic)} running={running} passed={passed && !running} /></CardContent>
         </Card>
 
         <StatTile className="lg:col-span-3" label="Runner status" icon={Activity} loading={status.isLoading} value={statusLabel} sub={d?.mode ? `${d.mode} mode` : 'No run started this session'} />
@@ -115,7 +120,7 @@ export default function Pipeline() {
                   ['Verification', manifest.verification_status ?? '—'],
                   ['Started', formatDate(manifest.started_at)],
                   ['Finished', formatDate(manifest.finished_at)],
-                  ['Cleaning policy', manifest.cleaning_policy_version ?? '—'],
+                  ['Cleaning policy', manifest.cleaning_policy_version ?? 'Not applicable'],
                 ].map(([k, v]) => (
                   <div key={k}><dt className="text-[13px] text-muted-foreground">{k}</dt><dd className="mt-0.5 text-sm font-medium">{v}</dd></div>
                 ))}
@@ -150,6 +155,12 @@ export default function Pipeline() {
                   <Info className="mt-0.5 size-4 shrink-0" />
                   <span>Sends <code className="font-mono text-xs">POST /api/pipeline/run</code>. Execution is off by default on the server. A run replaces the published results.</span>
                 </div>
+                {isSynthetic && mode === 'local' && (
+                  <div className="flex gap-2 rounded-lg border border-chart-4/40 bg-chart-4/10 p-3 text-[13px]">
+                    <Info className="mt-0.5 size-4 shrink-0 text-chart-4" />
+                    <span>Local mode sorts the whole 5 GB input on one disk and needs several GB of temporary space. Use Hadoop for the synthetic dataset.</span>
+                  </div>
+                )}
                 {run.error && run.error.status !== 403 && <ErrorState error={run.error} />}
                 <Button className="w-full" disabled={running || run.isPending} onClick={() => setConfirmOpen(true)}>
                   {running || run.isPending ? <Loader2 className="spin-slow size-4" /> : <Play className="size-4" />}
@@ -208,7 +219,7 @@ export default function Pipeline() {
         onClose={() => setConfirmOpen(false)}
         onConfirm={() => run.mutate()}
       >
-        This processes the synthetic 5 GB dataset, verifies the four MapReduce jobs and replaces the published results in <code className="font-mono text-xs">results/output</code>. Dashboards update when it finishes.
+        This processes the {isSynthetic ? 'synthetic 5 GB' : 'real UCI Online Retail'} dataset, verifies the four MapReduce jobs and replaces the published results in <code className="font-mono text-xs">results/{datasetId ?? 'output'}</code>. Dashboards update when it finishes.
       </ConfirmDialog>
     </>
   )

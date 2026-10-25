@@ -29,7 +29,7 @@ SCHEMA = [
     "InvoiceNo", "StockCode", "Description", "Quantity",
     "InvoiceDate", "UnitPrice", "CustomerID", "Country",
 ]
-GENERATOR_VERSION = "1.0"
+GENERATOR_VERSION = "1.1.0"
 
 
 def sha256_file(path: Path) -> str:
@@ -134,6 +134,12 @@ def main():
     )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
+        "--date-mode", choices=("preserve", "shift"), default="preserve",
+        help="preserve (default): keep the original timestamps, so month-level results stay "
+             "comparable to the real data. shift: move each invoice 1-8 whole years; this "
+             "replicates the same seasonality 8 times and creates misleading trends/edge months.",
+    )
+    parser.add_argument(
         "--headroom-bytes", type=int, default=5_000_000_000,
         help="Minimum extra free space required beyond target size (default: 5 GB).",
     )
@@ -216,7 +222,7 @@ def main():
             generated_invoices += 1
 
             new_invoice_id = f"S{generated_invoices:010d}"
-            year_shift = rng.randint(1, 8)
+            year_shift = rng.randint(1, 8) if args.date_mode == "shift" else 0
             year_shift_counts[str(year_shift)] += 1
             new_customer_id = customer_map[template[0][0][6]]
 
@@ -321,7 +327,9 @@ def main():
         "generated_invoice_groups": generated_invoices,
         "partition_count": len(part_paths),
         "partition_files": [path.name for path in part_paths],
-        "year_shift_years": "random integer 1..8, constant within each generated invoice",
+        "date_mode": args.date_mode,
+        "year_shift_years": ("random integer 1..8, constant within each generated invoice"
+                             if args.date_mode == "shift" else "none (original timestamps preserved)"),
         "quantity_perturbation_rate": 0.03,
         "unit_price_perturbation_rate": 0.03,
         "quantity_perturbed_rows": perturbed_quantity_rows,
@@ -340,7 +348,8 @@ def main():
             "Uniform bootstrap over complete source invoice groups.",
             "New unique synthetic invoice ID for every generated invoice.",
             "Stable one-to-one synthetic customer ID mapping based on source customer IDs.",
-            "Whole-year date shift of 1 to 8 years, preserving month and day where possible.",
+            ("Whole-year date shift of 1 to 8 years, preserving month and day where possible."
+             if args.date_mode == "shift" else "Original invoice timestamps preserved (no date shift)."),
             "Quantity perturbation on approximately 3% of lines, bounded to a small relative change.",
             "Unit price perturbation on approximately 3% of lines, bounded to +/-1% and rounded to cents.",
             "TSV partitions split only between invoice groups; no header row.",

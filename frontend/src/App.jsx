@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { resultStatus } from '@/components/common'
 import { useHealth } from '@/lib/queries'
+import { DatasetBanner, DatasetSwitch } from '@/components/DatasetBar'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
@@ -144,6 +145,7 @@ export default function App() {
             <span className="truncate font-medium">{current.label}</span>
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <DatasetSwitch />
             <div className="hidden items-center gap-2 rounded-full border bg-card px-3 py-1 text-[13px] sm:flex" role="status">
               <span className={cn('size-2 rounded-full', connected ? 'bg-chart-1' : 'bg-destructive')} />
               {connected ? 'Backend connected' : health.isLoading ? 'Connecting' : 'Backend offline'}
@@ -167,6 +169,7 @@ export default function App() {
               <Button size="sm" variant="outline" onClick={() => health.refetch()}>Retry</Button>
             </div>
           )}
+          <DatasetBanner />
           <RouteBoundary resetKey={location.pathname}>
             <Suspense fallback={<PageFallback />}>
               <Routes>

@@ -21,3 +21,11 @@ venv/
 
 # Local demo file
 /demo.txt
+
+# Pipeline scratch output
+results/*/output.tmp.*
+results/*/output.previous/
+results/output.tmp.*
+results/synthetic_output/
+tree.txt
+demo.txt

@@ -5,12 +5,12 @@
 The project transforms the UCI Online Retail dataset into verified product, country, quantity and monthly-revenue insights. It includes a reproducible cleaning workflow, four MapReduce jobs, an independent pandas verification step, report-ready charts and CSV summaries, a benchmark runner, and a REST API for serving results.
 
 <p align="center">
-  <img src="results/graphs/1_sales_by_product.png" alt="Top products ranked by revenue" width="49%" />
-  <img src="results/graphs/2_sales_by_country.png" alt="Countries ranked by revenue" width="49%" />
+  <img src="results/real/graphs/1_sales_by_product.png" alt="Top products ranked by revenue" width="49%" />
+  <img src="results/real/graphs/2_sales_by_country.png" alt="Countries ranked by revenue" width="49%" />
 </p>
 <p align="center">
-  <img src="results/graphs/3_top_selling_products.png" alt="Top products ranked by units sold" width="49%" />
-  <img src="results/graphs/4_monthly_sales.png" alt="Monthly revenue trend" width="49%" />
+  <img src="results/real/graphs/3_top_selling_products.png" alt="Top products ranked by units sold" width="49%" />
+  <img src="results/real/graphs/4_monthly_sales.png" alt="Monthly revenue trend" width="49%" />
 </p>
 
 ## Project at a glance
@@ -78,7 +78,7 @@ The analysis focuses on four practical business questions:
          Charts and CSVs                FastAPI results API
 ```
 
-The `run_pipeline.sh` entry point orchestrates cleaning, execution, verification and publication. MapReduce output is staged in a temporary directory and published to `results/output/` after verification succeeds. The visualisation step then refreshes the charts and summary tables.
+The `run_pipeline.sh` entry point orchestrates cleaning, execution, verification and publication. MapReduce output is staged in a temporary directory and published to `results/<dataset>/output/` after verification succeeds. The visualisation step then refreshes the charts and summary tables.
 
 ## MapReduce jobs
 
@@ -122,7 +122,7 @@ The same MapReduce pattern is reused across the four questions, with each job ch
 
 ## Data cleaning and quality report
 
-`scripts/clean_data.py` prepares the Excel dataset for reliable aggregation and writes a machine-readable report to `results/data_quality_report.json`. The cleaned TSV has eight fields: invoice number, stock code, description, quantity, invoice date, unit price, customer ID and country.
+`scripts/clean_data.py` prepares the Excel dataset for reliable aggregation and writes a machine-readable report to `results/real/data_quality_report.json`. The cleaned TSV has eight fields: invoice number, stock code, description, quantity, invoice date, unit price, customer ID and country.
 
 ### Cleaning policy
 
@@ -152,13 +152,13 @@ The same MapReduce pattern is reused across the four questions, with each job ch
 | Non-product stock-code rows rejected | 1,506 |
 | Rows rejected for non-positive unit price | 44 |
 
-The complete breakdown, including cancellation-related counts, is available in [`results/data_quality_report.json`](results/data_quality_report.json).
+The complete breakdown, including cancellation-related counts, is available in [`results/real/data_quality_report.json`](results/real/data_quality_report.json).
 
 ## Results and business insights
 
 ### 1. Products generating the most revenue
 
-![Top products by revenue](results/graphs/1_sales_by_product.png)
+![Top products by revenue](results/real/graphs/1_sales_by_product.png)
 
 | Rank | Product | Revenue |
 | ---: | --- | ---: |
@@ -168,11 +168,11 @@ The complete breakdown, including cancellation-related counts, is available in [
 | 4 | Party Bunting | £68,261.33 |
 | 5 | Assorted Colour Bird Ornament | £56,391.06 |
 
-The Regency Cakestand 3 Tier leads the product revenue ranking. The full ranked list is available in [`top_products_by_revenue.csv`](results/summary/top_products_by_revenue.csv).
+The Regency Cakestand 3 Tier leads the product revenue ranking. The full ranked list is available in [`top_products_by_revenue.csv`](results/real/summary/top_products_by_revenue.csv).
 
 ### 2. Countries contributing the most revenue
 
-![Revenue by country](results/graphs/2_sales_by_country.png)
+![Revenue by country](results/real/graphs/2_sales_by_country.png)
 
 | Rank | Country | Revenue | Revenue share |
 | ---: | --- | ---: | ---: |
@@ -182,11 +182,11 @@ The Regency Cakestand 3 Tier leads the product revenue ranking. The full ranked 
 | 4 | Germany | £204,045.23 | 2.44% |
 | 5 | France | £182,249.43 | 2.17% |
 
-The United Kingdom is the largest market in the cleaned transaction data. Country-level totals and revenue shares are available in [`revenue_by_country.csv`](results/summary/revenue_by_country.csv).
+The United Kingdom is the largest market in the cleaned transaction data. Country-level totals and revenue shares are available in [`revenue_by_country.csv`](results/real/summary/revenue_by_country.csv).
 
 ### 3. Products selling the most units
 
-![Top products by units sold](results/graphs/3_top_selling_products.png)
+![Top products by units sold](results/real/graphs/3_top_selling_products.png)
 
 | Rank | Product | Units sold |
 | ---: | --- | ---: |
@@ -196,11 +196,11 @@ The United Kingdom is the largest market in the cleaned transaction data. Countr
 | 4 | White Hanging Heart T-Light Holder | 34,232 |
 | 5 | Pack of 72 Retrospot Cake Cases | 33,574 |
 
-Revenue and unit volume reveal complementary product trends: the product with the highest revenue differs from the product with the highest quantity sold. The full ranking is in [`top_products_by_quantity.csv`](results/summary/top_products_by_quantity.csv).
+Revenue and unit volume reveal complementary product trends: the product with the highest revenue differs from the product with the highest quantity sold. The full ranking is in [`top_products_by_quantity.csv`](results/real/summary/top_products_by_quantity.csv).
 
 ### 4. Monthly revenue trend
 
-![Monthly revenue trend](results/graphs/4_monthly_sales.png)
+![Monthly revenue trend](results/real/graphs/4_monthly_sales.png)
 
 | Month | Revenue | Month-over-month change |
 | --- | ---: | ---: |
@@ -209,9 +209,9 @@ Revenue and unit volume reveal complementary product trends: the product with th
 | November 2011 | **£1,127,254.48** | +15.29% |
 | December 2011 | £343,186.26 | -69.56% |
 
-November 2011 is the strongest month in the cleaned dataset. December's records cover the first nine days of the month, so the monthly comparison should be read in that context. The full 13-month series is in [`monthly_revenue.csv`](results/summary/monthly_revenue.csv).
+November 2011 is the strongest month in the cleaned dataset. December's records cover the first nine days of the month, so the monthly comparison should be read in that context. The full 13-month series is in [`monthly_revenue.csv`](results/real/summary/monthly_revenue.csv).
 
-For a concise report, see [`executive_summary.md`](results/summary/executive_summary.md).
+For a concise report, see [`executive_summary.md`](results/real/summary/executive_summary.md).
 
 ## Hadoop execution evidence
 
@@ -219,16 +219,16 @@ The project includes a single-node Hadoop configuration and screenshots showing 
 
 <p align="center"><strong>HDFS NameNode overview · HDFS file browser</strong></p>
 <p align="center">
-  <img src="results/hadoop_screenshots/1_hdfs_namenode_overview.png" alt="HDFS NameNode overview" width="49%" />
-  <img src="results/hadoop_screenshots/2_hdfs_file_browser.png" alt="HDFS file browser" width="49%" />
+  <img src="results/real/hadoop_screenshots/1_hdfs_namenode_overview.png" alt="HDFS NameNode overview" width="49%" />
+  <img src="results/real/hadoop_screenshots/2_hdfs_file_browser.png" alt="HDFS file browser" width="49%" />
 </p>
 <p align="center"><strong>YARN applications · MapReduce job history</strong></p>
 <p align="center">
-  <img src="results/hadoop_screenshots/3_yarn_applications.png" alt="YARN applications view" width="49%" />
-  <img src="results/hadoop_screenshots/4_job_history.png" alt="MapReduce job history" width="49%" />
+  <img src="results/real/hadoop_screenshots/3_yarn_applications.png" alt="YARN applications view" width="49%" />
+  <img src="results/real/hadoop_screenshots/4_job_history.png" alt="MapReduce job history" width="49%" />
 </p>
 
-The Hadoop run log is available at [`results/hadoop_run_log.txt`](results/hadoop_run_log.txt). A single-node setup is useful for demonstrating HDFS, YARN and Streaming execution; the benchmark script supports repeatable measurements for comparing execution environments.
+The Hadoop run log is available at [`results/real/hadoop_run_log.txt`](results/real/hadoop_run_log.txt). A single-node setup is useful for demonstrating HDFS, YARN and Streaming execution; the benchmark script supports repeatable measurements for comparing execution environments.
 
 ## Project structure
 
@@ -328,7 +328,21 @@ The Hadoop runner uploads the cleaned TSV to HDFS, submits the four Streaming jo
 .venv/bin/python scripts/benchmark.py data/sample/online_retail_sample.tsv --label sample-current
 ```
 
-The sample contains 5,000 cleaned rows. The benchmark records input identity, row count, file size, duration, output-key counts, runtime environment and verification status in `results/summary/benchmark.csv`.
+The sample contains 5,000 cleaned rows. The benchmark records input identity, row count, file size, duration, output-key counts, runtime environment and verification status in `results/real/summary/benchmark.csv`.
+
+### 6. Optional: 5 GB synthetic scalability benchmark
+
+The real dataset is small (about 390k rows). To exercise Hadoop at scale the repo can generate a 5 GB synthetic dataset by resampling whole invoices from the cleaned data. **It is a scalability benchmark, not business data**: its totals are a scaled-up copy of the real results, so findings always come from the real dataset.
+
+```bash
+python3 scripts/generate_synthetic_data.py --source data/cleaned/online_retail_clean.tsv \
+  --output data/synthetic/retail_5gb          # original timestamps preserved by default
+./run_pipeline.sh hadoop --dataset synthetic
+```
+
+Each dataset publishes into its own folder (`results/real/`, `results/synthetic/`) with its own manifest, charts and tables. The API and dashboard serve both (`?dataset=real|synthetic`) and label the synthetic one everywhere. `--date-mode shift` (the v1.0 behaviour) spreads invoices over 8 years; it repeats the same seasonality 8 times and creates fake trends and edge months, so month-level results from such data are marked as artifacts.
+
+Upgrading from the older flat `results/` layout: `python3 scripts/migrate_results_layout.py`.
 
 ## Verification and tests
 

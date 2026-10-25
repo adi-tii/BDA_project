@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Lightbox } from '@/components/dialogs'
 import { Async, CopyButton, EmptyState, ErrorState, PageHeader, Segmented, resultStatus } from '@/components/common'
 import { api } from '@/lib/api'
+import { useDataset } from '@/lib/dataset'
 import { useCountries, useDataQuality, useGraphs, useHealth, useMonthly, useProductsQuantity, useProductsRevenue, useSummary } from '@/lib/queries'
 import { exportCsv, formatDate, money, monthLabel, number, pct } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -95,6 +96,7 @@ function Seal({ health, isError, loading }) {
 
 /* ---------- Cross-check across jobs ---------- */
 function CrossCheck() {
+  const { isSynthetic } = useDataset()
   const summary = useSummary()
   const countries = useCountries()
   const monthly = useMonthly()
@@ -125,7 +127,7 @@ function CrossCheck() {
               {agree ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0" />}
               {agree ? 'All three totals match to the penny.' : `Totals differ by up to ${money((Math.max(...rows.map((r) => r.value)) - Math.min(...rows.map((r) => r.value))) / 100)}.`}
             </div>
-            <p className="mt-3 text-xs text-muted-foreground">Computed in the browser from live API responses. The authoritative check is <code className="font-mono">scripts/verify_results.py</code>.</p>
+            <p className="mt-3 text-xs text-muted-foreground">Computed in the browser from live API responses. The server-side check is <code className="font-mono">{isSynthetic ? 'scripts/verify_synthetic_results.py' : 'scripts/verify_results.py'}</code>.</p>
           </>
         )}
       </CardContent>
@@ -161,9 +163,9 @@ function DataQuality() {
   if (report?.dataset_type === 'synthetic_benchmark') {
     return (
       <Card className="lg:col-span-12">
-        <CardHeader><div><CardTitle>Synthetic benchmark validation</CardTitle><CardDescription>Quality metadata for the active 5 GB synthetic dataset.</CardDescription></div><Badge variant="success">Synthetic data</Badge></CardHeader>
+        <CardHeader><div><CardTitle>Synthetic benchmark validation</CardTitle><CardDescription>Quality metadata for the active 5 GB synthetic dataset.</CardDescription></div><Badge variant="warning">Synthetic data</Badge></CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <p>This dataset is generated for scalability testing. Legacy cleaning, cancellation, and rejected-row statistics do not apply and are intentionally not reported.</p>
+          <p>This dataset is generated for scalability testing. Cleaning, cancellation and rejected-row statistics belong to the real dataset (switch to Real data to see them).</p>
           <p className="text-muted-foreground">The pipeline independently recomputes product revenue, country revenue, product quantity, and monthly revenue from all TSV partitions and compares them with the MapReduce outputs.</p>
           <p>Input rows: <strong>{number(Number(report.counts?.input_rows) || 0)}</strong> · Input size: <strong>{number(Number(report.input_bytes) || 0)} bytes</strong></p>
         </CardContent>
@@ -184,7 +186,7 @@ function DataQuality() {
               <p className="font-medium">{missing ? 'The running backend does not serve this report yet' : 'The report could not be loaded'}</p>
               <p className="mt-1 text-[13px] text-muted-foreground">
                 {missing
-                  ? <>Update <code className="font-mono text-xs">backend/main.py</code> with the <code className="font-mono text-xs">GET /api/data-quality</code> endpoint and restart the API. The cleaner already writes <code className="font-mono text-xs">results/data_quality_report.json</code>.</>
+                  ? <>Update <code className="font-mono text-xs">backend/main.py</code> with the <code className="font-mono text-xs">GET /api/data-quality</code> endpoint and restart the API. The cleaner already writes <code className="font-mono text-xs">data_quality_report.json</code> into the dataset's results folder.</>
                   : query.error.message}
               </p>
               <Button variant="outline" size="sm" className="mt-3" onClick={() => query.refetch()}>Check again</Button>

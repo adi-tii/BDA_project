@@ -11,7 +11,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Async, EmptyState, PageHeader, Segmented, StatTile } from '@/components/common'
 import { api } from '@/lib/api'
 import { useCountries, useMonthly, useSummary } from '@/lib/queries'
-import { PARTIAL_MONTHS, exportCsv, money, moneyShort, monthLabel, monthShort, number, numberShort, pct, truncate } from '@/lib/format'
+import { useDataset } from '@/lib/dataset'
+import { exportCsv, money, moneyShort, monthLabel, monthShort, number, numberShort, pct, truncate } from '@/lib/format'
 
 const RANGES = [
   { value: 'all', label: 'All months' },
@@ -21,22 +22,24 @@ const RANGES = [
 const COUNTRY_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-4)', 'var(--chart-3)', 'var(--chart-5)']
 
 function useTopProducts(metric) {
+  const { id, ready } = useDataset()
   return useQuery({
-    queryKey: ['products-top', metric],
+    queryKey: ['products-top', metric, id],
+    enabled: ready,
     queryFn: ({ signal }) => (metric === 'revenue' ? api.productsRevenue(10, '', signal) : api.productsQuantity(10, '', signal)),
     staleTime: 60_000,
   })
 }
 
 /** Splits the monthly series so a partial final month is drawn dashed instead of as a real collapse. */
-function withPartialSplit(rows) {
+function withPartialSplit(rows, partialMonths) {
   return rows.map((r, i) => {
-    const partial = Boolean(PARTIAL_MONTHS[r.month])
+    const partial = Boolean(partialMonths[r.month])
     const next = rows[i + 1]
-    const nextPartial = next && PARTIAL_MONTHS[next.month]
+    const nextPartial = next && partialMonths[next.month]
     return {
       ...r,
-      partialNote: PARTIAL_MONTHS[r.month],
+      partialNote: partialMonths[r.month],
       solid: partial ? null : r.revenue,
       dashed: partial || nextPartial ? r.revenue : null,
     }
@@ -91,7 +94,8 @@ function ProductTip({ active, payload, metric }) {
 function RevenueCard({ months, loading, error, retry }) {
   const [range, setRange] = useState('all')
   const visible = useMemo(() => (range === 'all' ? months : months.slice(-Number(range))), [months, range])
-  const rows = useMemo(() => withPartialSplit(visible), [visible])
+  const { partialMonths, trendReliable } = useDataset()
+  const rows = useMemo(() => withPartialSplit(visible, partialMonths), [visible, partialMonths])
   const peak = useMemo(() => (visible.length ? [...visible].sort((a, b) => b.revenue - a.revenue)[0] : null), [visible])
   return (
     <Card className="md:col-span-2 lg:col-span-3">
@@ -99,7 +103,7 @@ function RevenueCard({ months, loading, error, retry }) {
         <div>
           <CardTitle>Revenue over time</CardTitle>
           <CardDescription>
-            Monthly revenue from the MapReduce results.{rows.some((r) => r.partialNote) && ' December 2011 is dashed because the data ends on 9 December.'}
+            Monthly revenue from the MapReduce results.{rows.some((r) => r.partialNote) && ' Dashed segments are partial months and are not comparable with full months.'}{!trendReliable && ' In the synthetic benchmark the same seasonality repeats, so peaks and trends here are artifacts.'}
           </CardDescription>
         </div>
         <Dropdown value={range} onChange={setRange} options={RANGES} label="Time range" className="w-40" />
@@ -132,9 +136,10 @@ function RevenueCard({ months, loading, error, retry }) {
 }
 
 function MovementCard({ months, loading, error, retry }) {
+  const { partialMonths } = useDataset()
   const rows = useMemo(
-    () => withPartialSplit(months.slice(-12)).filter((r) => r.change_pct != null),
-    [months],
+    () => withPartialSplit(months.slice(-12), partialMonths).filter((r) => r.change_pct != null),
+    [months, partialMonths],
   )
   return (
     <Card className="md:col-span-2 lg:col-span-1">

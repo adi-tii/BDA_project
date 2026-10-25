@@ -3,7 +3,7 @@
 # input requires substantial temporary disk for sort. Prefer run_pipeline.sh hadoop.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-INPUT="${1:-$ROOT/data/synthetic/retail_5gb}"
+INPUT="${1:?usage: run_local.sh <input-file-or-directory>}"
 OUT="${RETAIL_OUTPUT_DIR:-$ROOT/results/output}"
 JOBS=(sales_by_product sales_by_country top_selling_products monthly_sales)
 [[ -e "$INPUT" ]] || { echo "Input not found: $INPUT" >&2; exit 1; }
