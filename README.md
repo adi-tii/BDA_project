@@ -219,13 +219,13 @@ The project includes a single-node Hadoop configuration and screenshots showing 
 
 <p align="center"><strong>HDFS NameNode overview · HDFS file browser</strong></p>
 <p align="center">
-  <img src="results/real/hadoop_screenshots/1_hdfs_namenode_overview.png" alt="HDFS NameNode overview" width="49%" />
-  <img src="results/real/hadoop_screenshots/2_hdfs_file_browser.png" alt="HDFS file browser" width="49%" />
+  <img src="results/hadoop_screenshots/1_hdfs_namenode_overview.png" alt="HDFS NameNode overview" width="49%" />
+  <img src="results/hadoop_screenshots/2_hdfs_file_browser.png" alt="HDFS file browser" width="49%" />
 </p>
 <p align="center"><strong>YARN applications · MapReduce job history</strong></p>
 <p align="center">
-  <img src="results/real/hadoop_screenshots/3_yarn_applications.png" alt="YARN applications view" width="49%" />
-  <img src="results/real/hadoop_screenshots/4_job_history.png" alt="MapReduce job history" width="49%" />
+  <img src="results/hadoop_screenshots/3_yarn_applications.png" alt="YARN applications view" width="49%" />
+  <img src="results/hadoop_screenshots/4_job_history.png" alt="MapReduce job history" width="49%" />
 </p>
 
 The Hadoop run log is available at [`results/real/hadoop_run_log.txt`](results/real/hadoop_run_log.txt). A single-node setup is useful for demonstrating HDFS, YARN and Streaming execution; the benchmark script supports repeatable measurements for comparing execution environments.
