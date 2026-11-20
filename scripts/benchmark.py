@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_INPUT = ROOT / "data" / "sample" / "online_retail_sample.tsv"
-BENCHMARK_CSV = ROOT / "results" / "summary" / "benchmark.csv"
+BENCHMARK_CSV = ROOT / "results" / "real" / "summary" / "benchmark.csv"
 JOBS = ("sales_by_product", "sales_by_country", "top_selling_products", "monthly_sales")
 
 

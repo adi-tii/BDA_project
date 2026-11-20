@@ -1,0 +1,24 @@
+{
+  "schema_version": 2,
+  "dataset_id": "real",
+  "dataset_type": "real",
+  "label": "Real data - UCI Online Retail",
+  "description": "Cleaned UCI Online Retail transactions (UK online retailer, Dec 2010 - Dec 2011).",
+  "input_path": "data/cleaned/online_retail_clean.tsv",
+  "input_sha256": "97381dfb2076d8f906de72c73b89576fe62e4021178a105b9c7ffd6643bd8f4b",
+  "input_sha256_scope": "sha256 of the sorted per-file sha256 list",
+  "execution_mode": "hadoop",
+  "started_at": "2026-10-25T17:41:22Z",
+  "finished_at": "2026-10-25T17:43:12Z",
+  "duration_seconds": 110,
+  "verification_status": "passed",
+  "first_month": "2010-12",
+  "last_month": "2011-12",
+  "partial_months": [
+    "2011-12"
+  ],
+  "warnings": [
+    "Revenue is gross of returns and excludes rows without a CustomerID (see data quality)."
+  ],
+  "cleaning_policy_version": "2026-10-09"
+}

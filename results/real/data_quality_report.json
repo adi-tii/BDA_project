@@ -1,0 +1,29 @@
+{
+  "cleaning_policy": {
+    "cancellation_matching": "A sale is removed only when one prior line uniquely matches customer, stock code, quantity, unit price and chronology. Ambiguous or unmatched cancellations are reported, not inferred.",
+    "money": "UnitPrice is normalised to two decimals. MapReduce converts it to integer minor units.",
+    "product_identity": "StockCode is the stable identifier; Description is a display label.",
+    "version": "2026-10-09"
+  },
+  "counts": {
+    "ambiguous_cancellations": 565,
+    "cancellation_missing_customer": 379,
+    "duplicate_records": 5268,
+    "input_rows": 541909,
+    "matched_cancellations": 2205,
+    "output_rows": 388977,
+    "rows_removed": 152932,
+    "unmatched_cancellations": 6102
+  },
+  "rejected_rows_by_reason": {
+    "cancellation_rows": 9251,
+    "invalid_quantity": 0,
+    "matched_cancelled_sales": 2205,
+    "missing_customer_id": 133204,
+    "missing_description": 1454,
+    "missing_invoice_date": 0,
+    "non_positive_quantity": 0,
+    "non_positive_unit_price": 44,
+    "non_product_stock_code": 1506
+  }
+}

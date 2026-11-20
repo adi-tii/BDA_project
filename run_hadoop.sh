@@ -9,8 +9,33 @@ HDFS_INPUT="$HDFS_BASE/input"
 NUM_REDUCERS="${NUM_REDUCERS:-1}"
 OUT="${RETAIL_OUTPUT_DIR:-$ROOT/results/output}"
 JOBS=(sales_by_product sales_by_country top_selling_products monthly_sales)
-if [[ -z "${HADOOP_CONF_DIR:-}" && -f "$ROOT/scripts/hadoop_env.sh" ]]; then source "$ROOT/scripts/hadoop_env.sh"; fi
-command -v hadoop >/dev/null || { echo "hadoop not found on PATH" >&2; exit 1; }
+# Always load this project's Hadoop configuration. An inherited HADOOP_CONF_DIR can
+# otherwise silently select the local filesystem (file:///) instead of HDFS.
+if [[ -f "$ROOT/scripts/hadoop_env.sh" ]]; then
+  # shellcheck source=scripts/hadoop_env.sh
+  source "$ROOT/scripts/hadoop_env.sh"
+else
+  echo "Hadoop environment helper missing: $ROOT/scripts/hadoop_env.sh" >&2
+  exit 1
+fi
+command -v hdfs >/dev/null || { echo "hdfs not found on PATH; check HADOOP_HOME and scripts/hadoop_env.sh" >&2; exit 1; }
+command -v hadoop >/dev/null || { echo "hadoop not found on PATH; check HADOOP_HOME and scripts/hadoop_env.sh" >&2; exit 1; }
+
+FS_DEFAULT="$(hdfs getconf -confKey fs.defaultFS 2>/dev/null || true)"
+if [[ "$FS_DEFAULT" != hdfs://* ]]; then
+  echo "HDFS configuration error: fs.defaultFS is '${FS_DEFAULT:-unset}', not an hdfs:// URI." >&2
+  echo "Expected the project configuration in $ROOT/hadoop/conf/core-site.xml." >&2
+  echo "Run: source scripts/hadoop_env.sh, then verify: hdfs getconf -confKey fs.defaultFS" >&2
+  exit 1
+fi
+
+if ! hdfs dfs -ls / >/dev/null 2>&1; then
+  echo "HDFS is not reachable at $FS_DEFAULT." >&2
+  echo "Start the single-node services with: scripts/hadoop_start.sh" >&2
+  echo "Then check: jps  (expect NameNode and DataNode)" >&2
+  echo "If startup fails, inspect NameNode/DataNode logs under "${HADOOP_HOME:-$HOME/hadoop-3.4.2}/logs"." >&2
+  exit 1
+fi
 [[ -e "$INPUT" ]] || { echo "Input not found: $INPUT" >&2; exit 1; }
 if [[ -z "${STREAMING_JAR:-}" ]]; then
   STREAMING_JAR=$(find "${HADOOP_HOME:?set HADOOP_HOME or STREAMING_JAR}/share/hadoop/tools/lib" -maxdepth 1 -name 'hadoop-streaming-*.jar' -print -quit)
